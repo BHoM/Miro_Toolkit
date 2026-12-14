@@ -34,7 +34,6 @@ namespace BH.Engine.Adapters.Miro
 
         [Description("Creates a MiroStickyNote object representing a sticky note item on a Miro board. \n" +
             "Push this object via the MiroAdapter to add the sticky note to a board.")]
-        [Input("boardId", "Identifier of the target Miro board. Obtain this from a created or pulled MiroBoard.")]
         [Input("content", "Text content of the sticky note.")]
         [Input("x", "Horizontal position on the board canvas in dp. Defaults to 0 (canvas centre).")]
         [Input("y", "Vertical position on the board canvas in dp. Defaults to 0 (canvas centre).")]
@@ -44,7 +43,6 @@ namespace BH.Engine.Adapters.Miro
         [Input("style", "Optional style override. When null, the colour parameter is applied to a default style.")]
         [Output("stickyNote", "A MiroStickyNote object ready to be pushed via the MiroAdapter.")]
         public static MiroStickyNote MiroStickyNote(
-            string boardId,
             string content = "",
             double x = 0,
             double y = 0,
@@ -57,7 +55,6 @@ namespace BH.Engine.Adapters.Miro
 
             return new MiroStickyNote
             {
-                BoardId = boardId,
                 Content = content,
                 Shape = shape,
                 Style = resolvedStyle,

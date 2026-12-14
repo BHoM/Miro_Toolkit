@@ -34,7 +34,6 @@ namespace BH.Engine.Adapters.Miro
 
         [Description("Creates a MiroShape object representing a geometric shape item on a Miro board. \n" +
             "Push this object via the MiroAdapter to add the shape to a board.")]
-        [Input("boardId", "Identifier of the target Miro board. Obtain this from a created or pulled MiroBoard.")]
         [Input("shapeType", "Geometric outline type of the shape.")]
         [Input("content", "Optional text label displayed inside the shape. Supports basic HTML formatting.")]
         [Input("x", "Horizontal position on the board canvas in dp. Defaults to 0 (canvas centre).")]
@@ -44,7 +43,6 @@ namespace BH.Engine.Adapters.Miro
         [Input("style", "Optional style controlling fill colour, border, and text appearance. Uses defaults when null.")]
         [Output("shape", "A MiroShape object ready to be pushed via the MiroAdapter.")]
         public static MiroShape MiroShape(
-            string boardId,
             MiroShapeType shapeType = MiroShapeType.Rectangle,
             string content = "",
             double x = 0,
@@ -55,7 +53,6 @@ namespace BH.Engine.Adapters.Miro
         {
             return new MiroShape
             {
-                BoardId = boardId,
                 ShapeType = shapeType,
                 Content = content,
                 Style = style ?? new MiroShapeStyle(),

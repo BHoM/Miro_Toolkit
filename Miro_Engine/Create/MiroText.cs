@@ -34,7 +34,6 @@ namespace BH.Engine.Adapters.Miro
 
         [Description("Creates a MiroText object representing a free-standing text item on a Miro board. \n" +
             "Push this object via the MiroAdapter to add the text element to a board.")]
-        [Input("boardId", "Identifier of the target Miro board. Obtain this from a created or pulled MiroBoard.")]
         [Input("content", "Text content to display. Miro wraps plain strings in a <p> tag automatically.")]
         [Input("x", "Horizontal position on the board canvas in dp. Defaults to 0 (canvas centre).")]
         [Input("y", "Vertical position on the board canvas in dp. Defaults to 0 (canvas centre).")]
@@ -42,7 +41,6 @@ namespace BH.Engine.Adapters.Miro
         [Input("style", "Optional style controlling text colour, font size, and alignment. Uses defaults when null.")]
         [Output("text", "A MiroText object ready to be pushed via the MiroAdapter.")]
         public static MiroText MiroText(
-            string boardId,
             string content = "",
             double x = 0,
             double y = 0,
@@ -51,7 +49,6 @@ namespace BH.Engine.Adapters.Miro
         {
             return new MiroText
             {
-                BoardId = boardId,
                 Content = content,
                 Style = style ?? new MiroTextStyle(),
                 Position = new MiroPosition { X = x, Y = y },
