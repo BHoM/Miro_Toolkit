@@ -21,8 +21,7 @@
  */
 
 using BH.Adapter;
-using Newtonsoft.Json.Linq;
-using System;
+using BH.oM.Base;
 using System.Collections.Generic;
 using System.Net.Http;
 
@@ -63,36 +62,42 @@ namespace BH.Adapter.Miro
                 ["refresh_token"] = refreshToken
             };
 
-            int status;
-            string content;
-            try
+            int status = 0;
+            string content = "";
+            string error;
+            using (FormUrlEncodedContent body = new FormUrlEncodedContent(form))
             {
-                using (FormUrlEncodedContent body = new FormUrlEncodedContent(form))
-                using (HttpResponseMessage response = m_Client.PostAsync(m_TokenUrl, body).ConfigureAwait(false).GetAwaiter().GetResult())
+                HttpResponseMessage response;
+                if (!WaitForTask(m_Client.PostAsync(m_TokenUrl, body), out response, out error))
+                {
+                    BH.Engine.Base.Compute.RecordError($"Refreshing the Miro access token failed: {error}");
+                    return false;
+                }
+
+                using (response)
                 {
                     status = (int)response.StatusCode;
-                    content = response.Content == null ? "" : response.Content.ReadAsStringAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                    if (response.Content != null && !WaitForTask(response.Content.ReadAsStringAsync(), out content, out error))
+                    {
+                        BH.Engine.Base.Compute.RecordError($"Refreshing the Miro access token failed: the response could not be read: {error}");
+                        return false;
+                    }
                 }
-            }
-            catch (Exception e)
-            {
-                BH.Engine.Base.Compute.RecordError($"Refreshing the Miro access token failed: {InnermostMessage(e)}");
-                return false;
             }
 
             string newAccessToken = null;
             string newRefreshToken = null;
-            if (status >= 200 && status < 300)
+            if (status >= 200 && status < 300 && !string.IsNullOrWhiteSpace(content))
             {
-                try
+                // Invalid JSON gives null, with an error recorded by the Serialiser.
+                CustomObject json = BH.Engine.Serialiser.Convert.FromJson(content) as CustomObject;
+                if (json?.CustomData != null)
                 {
-                    JObject json = JObject.Parse(content);
-                    newAccessToken = json["access_token"]?.ToString();
-                    newRefreshToken = json["refresh_token"]?.ToString();
-                }
-                catch (Exception)
-                {
-                    // Handled below: the tokens stay null.
+                    object value;
+                    if (json.CustomData.TryGetValue("access_token", out value))
+                        newAccessToken = value as string;
+                    if (json.CustomData.TryGetValue("refresh_token", out value))
+                        newRefreshToken = value as string;
                 }
             }
 
@@ -108,18 +113,7 @@ namespace BH.Adapter.Miro
             }
 
             // Save straight away: the old refresh token stopped working as soon as Miro issued the new one.
-            try
-            {
-                WriteTokens(newAccessToken, newRefreshToken);
-            }
-            catch (Exception e)
-            {
-                m_AccessToken = newAccessToken;
-                BH.Engine.Base.Compute.RecordError($"The Miro access token was refreshed, but the new tokens could not be saved to the user environment variables: {InnermostMessage(e)}\n" +
-                    "This session keeps working for about an hour. After that, reinstall the Miro app and update the environment variables.");
-                return true;
-            }
-
+            WriteTokens(newAccessToken, newRefreshToken);
             m_AccessToken = newAccessToken;
             BH.Engine.Base.Compute.RecordNote("Miro access token refreshed; new tokens saved to the user environment variables.");
             return true;

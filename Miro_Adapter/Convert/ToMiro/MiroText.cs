@@ -21,7 +21,7 @@
  */
 
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
+using System.Collections.Generic;
 
 namespace BH.Adapter.Miro
 {
@@ -35,27 +35,27 @@ namespace BH.Adapter.Miro
         {
             MiroTextStyle style = text.Style ?? new MiroTextStyle();
 
-            var body = new JObject
+            Dictionary<string, object> body = new Dictionary<string, object>
             {
-                ["data"] = new JObject
+                ["data"] = new Dictionary<string, object>
                 {
                     ["content"] = text.Content ?? ""
                 },
-                ["style"] = new JObject
+                ["style"] = new Dictionary<string, object>
                 {
                     ["color"] = style.Colour,
                     ["fontSize"] = style.FontSize.ToString(),
                     ["textAlign"] = TextAlignToString(style.TextAlign),
                     ["fillColor"] = style.FillColour
                 },
-                ["position"] = new JObject
+                ["position"] = new Dictionary<string, object>
                 {
                     ["x"] = text.Position?.X ?? 0,
                     ["y"] = text.Position?.Y ?? 0,
                     ["origin"] = "center",
                     ["relativeTo"] = "canvas_center"
                 },
-                ["geometry"] = new JObject
+                ["geometry"] = new Dictionary<string, object>
                 {
                     ["width"] = text.Geometry?.Width ?? 200,
                     ["rotation"] = text.Geometry?.Rotation ?? 0
@@ -63,9 +63,9 @@ namespace BH.Adapter.Miro
             };
 
             if (!string.IsNullOrEmpty(text.ParentId))
-                body["parent"] = new JObject { ["id"] = text.ParentId };
+                body["parent"] = new Dictionary<string, object> { ["id"] = text.ParentId };
 
-            return body.ToString(Newtonsoft.Json.Formatting.None);
+            return body.ToJsonText();
         }
 
         /***************************************************/

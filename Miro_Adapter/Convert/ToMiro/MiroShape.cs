@@ -21,7 +21,7 @@
  */
 
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
+using System.Collections.Generic;
 
 namespace BH.Adapter.Miro
 {
@@ -35,14 +35,14 @@ namespace BH.Adapter.Miro
         {
             MiroShapeStyle style = shape.Style ?? new MiroShapeStyle();
 
-            var body = new JObject
+            Dictionary<string, object> body = new Dictionary<string, object>
             {
-                ["data"] = new JObject
+                ["data"] = new Dictionary<string, object>
                 {
                     ["shape"] = ShapeTypeToString(shape.ShapeType),
                     ["content"] = shape.Content ?? ""
                 },
-                ["style"] = new JObject
+                ["style"] = new Dictionary<string, object>
                 {
                     ["fillColor"] = style.FillColour,
                     ["fillOpacity"] = style.FillOpacity.ToString("F2"),
@@ -55,14 +55,14 @@ namespace BH.Adapter.Miro
                     ["textAlign"] = TextAlignToString(style.TextAlign),
                     ["textAlignVertical"] = TextAlignVerticalToString(style.TextAlignVertical)
                 },
-                ["position"] = new JObject
+                ["position"] = new Dictionary<string, object>
                 {
                     ["x"] = shape.Position?.X ?? 0,
                     ["y"] = shape.Position?.Y ?? 0,
                     ["origin"] = "center",
                     ["relativeTo"] = "canvas_center"
                 },
-                ["geometry"] = new JObject
+                ["geometry"] = new Dictionary<string, object>
                 {
                     ["width"] = shape.Geometry?.Width ?? 200,
                     ["height"] = shape.Geometry?.Height ?? 200,
@@ -71,9 +71,9 @@ namespace BH.Adapter.Miro
             };
 
             if (!string.IsNullOrEmpty(shape.ParentId))
-                body["parent"] = new JObject { ["id"] = shape.ParentId };
+                body["parent"] = new Dictionary<string, object> { ["id"] = shape.ParentId };
 
-            return body.ToString(Newtonsoft.Json.Formatting.None);
+            return body.ToJsonText();
         }
 
         /***************************************************/

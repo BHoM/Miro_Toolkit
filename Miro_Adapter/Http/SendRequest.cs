@@ -28,6 +28,8 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BH.Adapter.Miro
 {
@@ -38,56 +40,97 @@ namespace BH.Adapter.Miro
         /***************************************************/
 
         // Sends a request to the Miro REST API v2 and returns the response body, or null on failure.
-        // On a 401 the tokens are refreshed and the request is sent once more.
+        // On a 401 the tokens are refreshed and the request is sent a second time, once only.
         // Error messages give the method, path and status, never a token.
         private string SendRequest(HttpMethod method, string path, string jsonBody = null, Dictionary<string, string> query = null)
         {
             string url = m_ApiUrl + path + QueryString(query);
-            bool retried = false;
 
-            while (true)
+            int status;
+            string reason;
+            string content;
+            if (!Send(method, url, path, jsonBody, out status, out reason, out content))
+                return null;
+
+            if (status == 401 && RefreshTokens())
             {
-                int status;
-                string reason;
-                string content;
+                if (!Send(method, url, path, jsonBody, out status, out reason, out content))
+                    return null;
+            }
 
-                try
+            if (status >= 200 && status < 300)
+                return content;
+
+            BH.Engine.Base.Compute.RecordError($"Miro request {method} {path} returned {status} {reason}. {StatusHint(status)}\n" +
+                $"Miro response: {Truncate(content)}");
+            return null;
+        }
+
+        /***************************************************/
+
+        // Sends one request. Returns false, with an error recorded, if no response came back.
+        private bool Send(HttpMethod method, string url, string path, string jsonBody, out int status, out string reason, out string content)
+        {
+            status = 0;
+            reason = "";
+            content = "";
+            string error;
+
+            using (HttpRequestMessage request = new HttpRequestMessage(method, url))
+            {
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", m_AccessToken);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                if (jsonBody != null)
+                    request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+
+                HttpResponseMessage response;
+                if (!WaitForTask(m_Client.SendAsync(request), out response, out error))
                 {
-                    using (HttpRequestMessage request = new HttpRequestMessage(method, url))
-                    {
-                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", m_AccessToken);
-                        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                        if (jsonBody != null)
-                            request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+                    BH.Engine.Base.Compute.RecordError($"Miro request {method} {path} failed: {error}");
+                    return false;
+                }
 
-                        using (HttpResponseMessage response = m_Client.SendAsync(request).ConfigureAwait(false).GetAwaiter().GetResult())
-                        {
-                            status = (int)response.StatusCode;
-                            reason = response.ReasonPhrase;
-                            content = response.Content == null ? "" : response.Content.ReadAsStringAsync().ConfigureAwait(false).GetAwaiter().GetResult();
-                        }
+                using (response)
+                {
+                    status = (int)response.StatusCode;
+                    reason = response.ReasonPhrase;
+                    if (response.Content != null && !WaitForTask(response.Content.ReadAsStringAsync(), out content, out error))
+                    {
+                        BH.Engine.Base.Compute.RecordError($"Miro request {method} {path} returned {status} {reason}, but the response could not be read: {error}");
+                        return false;
                     }
                 }
-                catch (Exception e)
-                {
-                    BH.Engine.Base.Compute.RecordError($"Miro request {method} {path} failed: {InnermostMessage(e)}");
-                    return null;
-                }
-
-                if (status >= 200 && status < 300)
-                    return content ?? "";
-
-                if (status == 401 && !retried)
-                {
-                    retried = true;
-                    if (RefreshTokens())
-                        continue;
-                }
-
-                BH.Engine.Base.Compute.RecordError($"Miro request {method} {path} returned {status} {reason}. {StatusHint(status)}\n" +
-                    $"Miro response: {Truncate(content)}");
-                return null;
             }
+
+            content = content ?? "";
+            return true;
+        }
+
+        /***************************************************/
+
+        // Waits for a task without letting its exception propagate: a network failure or timeout
+        // is read from the task's state instead of being thrown into the host application.
+        private static bool WaitForTask<T>(Task<T> task, out T result, out string error)
+        {
+            // The continuation never faults, so waiting on it cannot throw.
+            task.ContinueWith(t => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Wait();
+
+            result = default(T);
+            if (task.IsFaulted)
+            {
+                error = task.Exception?.GetBaseException().Message ?? "unknown error";
+                return false;
+            }
+
+            if (task.IsCanceled)
+            {
+                error = $"no response within {m_Client.Timeout.TotalSeconds} seconds.";
+                return false;
+            }
+
+            result = task.Result;
+            error = "";
+            return true;
         }
 
         /***************************************************/
@@ -124,15 +167,6 @@ namespace BH.Adapter.Miro
                 case 429: return "Rate limit reached. Wait a minute and retry.";
                 default: return "";
             }
-        }
-
-        /***************************************************/
-
-        private static string InnermostMessage(Exception e)
-        {
-            while (e.InnerException != null)
-                e = e.InnerException;
-            return e.Message;
         }
 
         /***************************************************/

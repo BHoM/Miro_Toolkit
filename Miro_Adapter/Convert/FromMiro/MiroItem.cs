@@ -21,7 +21,8 @@
  */
 
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
+using BH.oM.Base;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -35,26 +36,17 @@ namespace BH.Adapter.Miro
 
         public static MiroItem ItemFromMiro(this string json)
         {
-            if (string.IsNullOrWhiteSpace(json))
-                return null;
-
-            JObject j = JObject.Parse(json);
-            return ParseItem(j);
+            return ParseItem(json.ParseJson());
         }
 
         public static List<MiroItem> ItemsFromMiro(this string json)
         {
-            if (string.IsNullOrWhiteSpace(json))
-                return new List<MiroItem>();
-
-            JObject root = JObject.Parse(json);
-            JArray data = root["data"] as JArray;
-
+            IEnumerable data = json.ParseJson().Value("data") as IEnumerable;
             if (data == null)
                 return new List<MiroItem>();
 
             return data
-                .OfType<JObject>()
+                .OfType<CustomObject>()
                 .Select(ParseItem)
                 .Where(item => item != null)
                 .ToList();
@@ -64,12 +56,12 @@ namespace BH.Adapter.Miro
         /**** Private Methods                           ****/
         /***************************************************/
 
-        private static MiroItem ParseItem(JObject j)
+        private static MiroItem ParseItem(CustomObject j)
         {
             if (j == null)
                 return null;
 
-            string type = j["type"]?.ToString() ?? "";
+            string type = j.Text("type");
 
             MiroItem item;
             switch (type)
@@ -91,88 +83,86 @@ namespace BH.Adapter.Miro
 
             if (item != null)
             {
-                item.Position = ParsePosition(j["position"] as JObject);
-                item.Geometry = ParseGeometry(j["geometry"] as JObject);
-                item.ParentId = j["parent"]?["id"]?.ToString() ?? "";
+                item.Position = ParsePosition(j.Child("position"));
+                item.Geometry = ParseGeometry(j.Child("geometry"));
+                item.ParentId = j.Child("parent").Text("id");
             }
 
             return item;
         }
 
-        private static MiroStickyNote ParseStickyNote(JObject j)
+        private static MiroStickyNote ParseStickyNote(CustomObject j)
         {
-            JObject data = j["data"] as JObject;
-            JObject style = j["style"] as JObject;
+            CustomObject data = j.Child("data");
+            CustomObject style = j.Child("style");
 
             return new MiroStickyNote
             {
-                Content = data?["content"]?.ToString() ?? "",
-                Shape = ParseStickyNoteShape(data?["shape"]?.ToString()),
+                Content = data.Text("content"),
+                Shape = ParseStickyNoteShape(data.Text("shape")),
                 Style = new MiroStickyNoteStyle
                 {
-                    FillColour = ParseStickyNoteColour(style?["fillColor"]?.ToString()),
-                    TextAlign = ParseTextAlign(style?["textAlign"]?.ToString()),
-                    TextAlignVertical = ParseTextAlignVertical(style?["textAlignVertical"]?.ToString())
+                    FillColour = ParseStickyNoteColour(style.Text("fillColor")),
+                    TextAlign = ParseTextAlign(style.Text("textAlign")),
+                    TextAlignVertical = ParseTextAlignVertical(style.Text("textAlignVertical"))
                 }
             };
         }
 
-        private static MiroShape ParseShape(JObject j)
+        private static MiroShape ParseShape(CustomObject j)
         {
-            JObject data = j["data"] as JObject;
-            JObject style = j["style"] as JObject;
+            CustomObject data = j.Child("data");
+            CustomObject style = j.Child("style");
 
             return new MiroShape
             {
-                ShapeType = ParseShapeType(data?["shape"]?.ToString()),
-                Content = data?["content"]?.ToString() ?? "",
+                ShapeType = ParseShapeType(data.Text("shape")),
+                Content = data.Text("content"),
                 Style = new MiroShapeStyle
                 {
-                    FillColour = style?["fillColor"]?.ToString() ?? "#ffffff",
-                    BorderColour = style?["borderColor"]?.ToString() ?? "#1a1a1a",
-                    Colour = style?["color"]?.ToString() ?? "#1a1a1a",
-                    TextAlign = ParseTextAlign(style?["textAlign"]?.ToString()),
-                    TextAlignVertical = ParseTextAlignVertical(style?["textAlignVertical"]?.ToString()),
-                    BorderStyle = ParseBorderStyle(style?["borderStyle"]?.ToString())
+                    FillColour = style.Text("fillColor", "#ffffff"),
+                    BorderColour = style.Text("borderColor", "#1a1a1a"),
+                    Colour = style.Text("color", "#1a1a1a"),
+                    TextAlign = ParseTextAlign(style.Text("textAlign")),
+                    TextAlignVertical = ParseTextAlignVertical(style.Text("textAlignVertical")),
+                    BorderStyle = ParseBorderStyle(style.Text("borderStyle"))
                 }
             };
         }
 
-        private static MiroText ParseText(JObject j)
+        private static MiroText ParseText(CustomObject j)
         {
-            JObject data = j["data"] as JObject;
-            JObject style = j["style"] as JObject;
+            CustomObject data = j.Child("data");
+            CustomObject style = j.Child("style");
 
             return new MiroText
             {
-                Content = data?["content"]?.ToString() ?? "",
+                Content = data.Text("content"),
                 Style = new MiroTextStyle
                 {
-                    Colour = style?["color"]?.ToString() ?? "#1a1a1a",
-                    TextAlign = ParseTextAlign(style?["textAlign"]?.ToString()),
-                    FillColour = style?["fillColor"]?.ToString() ?? "transparent"
+                    Colour = style.Text("color", "#1a1a1a"),
+                    TextAlign = ParseTextAlign(style.Text("textAlign")),
+                    FillColour = style.Text("fillColor", "transparent")
                 }
             };
         }
 
-        private static MiroPosition ParsePosition(JObject j)
+        private static MiroPosition ParsePosition(CustomObject j)
         {
-            if (j == null) return new MiroPosition();
             return new MiroPosition
             {
-                X = j["x"]?.ToObject<double>() ?? 0,
-                Y = j["y"]?.ToObject<double>() ?? 0
+                X = j.Number("x", 0),
+                Y = j.Number("y", 0)
             };
         }
 
-        private static MiroGeometry ParseGeometry(JObject j)
+        private static MiroGeometry ParseGeometry(CustomObject j)
         {
-            if (j == null) return new MiroGeometry();
             return new MiroGeometry
             {
-                Width = j["width"]?.ToObject<double>() ?? 200,
-                Height = j["height"]?.ToObject<double>() ?? 0,
-                Rotation = j["rotation"]?.ToObject<double>() ?? 0
+                Width = j.Number("width", 200),
+                Height = j.Number("height", 0),
+                Rotation = j.Number("rotation", 0)
             };
         }
 
