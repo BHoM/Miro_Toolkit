@@ -22,6 +22,8 @@
 
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
+using System;
+using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -35,8 +37,7 @@ namespace BH.Adapter.Miro
         {
             if (string.IsNullOrWhiteSpace(boardId))
             {
-                BH.Engine.Base.Compute.RecordError("A board identifier is required to delete a Miro item. \n" +
-                    "Provide the board identifier via MiroConfig.BoardId.");
+                BH.Engine.Base.Compute.RecordError("A board identifier is required to delete a Miro item.");
                 return false;
             }
 
@@ -46,7 +47,7 @@ namespace BH.Adapter.Miro
                 return false;
             }
 
-            return BH.Engine.Adapters.Miro.Compute.Delete($"{m_BaseUrl}/boards/{boardId}/items/{itemId}", m_Token);
+            return SendRequest(HttpMethod.Delete, "/boards/" + Uri.EscapeDataString(boardId) + "/items/" + Uri.EscapeDataString(itemId)) != null;
         }
 
         /***************************************************/

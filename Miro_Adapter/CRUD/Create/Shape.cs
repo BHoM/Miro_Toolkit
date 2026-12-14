@@ -22,6 +22,7 @@
 
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
+using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -38,24 +39,13 @@ namespace BH.Adapter.Miro
                 BH.Engine.Base.Compute.RecordError("Cannot create a null MiroShape.");
                 return false;
             }
-
-            if (string.IsNullOrWhiteSpace(shape.BoardId))
-            {
-                BH.Engine.Base.Compute.RecordError("MiroShape.BoardId must be set before pushing to the Miro adapter.");
-                return false;
-            }
-
             string json = shape.ToMiro();
-            string response = BH.Engine.Adapters.Miro.Compute.Post(
-                $"{m_BaseUrl}/boards/{shape.BoardId}/shapes", m_Token, json);
+            string response = SendRequest(HttpMethod.Post, BoardPath() + "/shapes", json);
 
             if (response == null)
                 return false;
 
             MiroItem created = response.ItemFromMiro();
-            if (created != null)
-                shape.MiroItemId = created.MiroItemId;
-
             return created != null;
         }
 

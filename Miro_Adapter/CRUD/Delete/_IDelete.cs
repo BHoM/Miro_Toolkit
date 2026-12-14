@@ -38,38 +38,21 @@ namespace BH.Adapter.Miro
         {
             int deletedCount = 0;
             MiroConfig config = actionConfig as MiroConfig ?? new MiroConfig();
-
-            if (type == typeof(MiroBoard))
-            {
-                foreach (object id in ids)
-                {
-                    if (DeleteBoard(id?.ToString()))
-                        deletedCount++;
-                }
-                return deletedCount;
-            }
-
             if (type == typeof(MiroItem)
                 || type == typeof(MiroStickyNote)
                 || type == typeof(MiroShape)
                 || type == typeof(MiroText))
             {
-                if (string.IsNullOrWhiteSpace(config.BoardId))
-                {
-                    BH.Engine.Base.Compute.RecordError("To delete Miro items, provide a MiroConfig with the BoardId set to the board containing those items.");
-                    return 0;
-                }
-
                 foreach (object id in ids)
                 {
-                    if (DeleteItem(config.BoardId, id?.ToString()))
+                    if (DeleteItem(m_BoardId, id?.ToString()))
                         deletedCount++;
                 }
                 return deletedCount;
             }
 
             BH.Engine.Base.Compute.RecordError($"Remove is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
-                "Supported types are: MiroBoard, MiroItem, MiroStickyNote, MiroShape, MiroText.");
+                "Supported types are: MiroItem, MiroStickyNote, MiroShape, MiroText.");
             return 0;
         }
 

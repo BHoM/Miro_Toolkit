@@ -22,8 +22,10 @@
 
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -35,34 +37,20 @@ namespace BH.Adapter.Miro
 
         private List<MiroItem> ReadItems(MiroConfig config = null)
         {
-            if (string.IsNullOrWhiteSpace(config?.BoardId))
-            {
-                BH.Engine.Base.Compute.RecordError("A BoardId must be provided in the MiroConfig to pull items from a board.");
-                return new List<MiroItem>();
-            }
-
-            int limit = config.Limit > 0 ? System.Math.Min(config.Limit, 50) : 50;
-
             var queryParams = new Dictionary<string, string>
             {
-                ["limit"] = limit.ToString()
+                ["limit"] = "50"
             };
 
-            if (config.ItemType != MiroItemType.All)
+            if (config != null && config.ItemType != MiroItemType.All)
                 queryParams["type"] = ItemTypeToString(config.ItemType);
 
-            string url = $"{m_BaseUrl}/boards/{config.BoardId}/items";
-            string response = BH.Engine.Adapters.Miro.Compute.Get(url, m_Token, queryParams);
+            string response = SendRequest(HttpMethod.Get, BoardPath() + "/items", null, queryParams);
 
             if (response == null)
                 return new List<MiroItem>();
 
-            List<MiroItem> items = response.ItemsFromMiro();
-
-            foreach (MiroItem item in items)
-                item.BoardId = config.BoardId;
-
-            return items;
+            return response.ItemsFromMiro();
         }
 
         private MiroItem ReadItem(string boardId, string itemId)
@@ -73,17 +61,12 @@ namespace BH.Adapter.Miro
                 return null;
             }
 
-            string url = $"{m_BaseUrl}/boards/{boardId}/items/{itemId}";
-            string response = BH.Engine.Adapters.Miro.Compute.Get(url, m_Token);
+            string response = SendRequest(HttpMethod.Get, "/boards/" + Uri.EscapeDataString(boardId) + "/items/" + Uri.EscapeDataString(itemId));
 
             if (response == null)
                 return null;
 
-            MiroItem item = response.ItemFromMiro();
-            if (item != null)
-                item.BoardId = boardId;
-
-            return item;
+            return response.ItemFromMiro();
         }
 
         /***************************************************/

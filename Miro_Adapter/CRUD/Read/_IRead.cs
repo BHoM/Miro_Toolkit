@@ -39,10 +39,13 @@ namespace BH.Adapter.Miro
 
         protected override IEnumerable<IBHoMObject> IRead(Type type, IList ids, ActionConfig actionConfig = null)
         {
+            if (!CheckConnected())
+                return new List<IBHoMObject>();
+
             MiroConfig config = actionConfig as MiroConfig ?? new MiroConfig();
 
             if (type == typeof(MiroBoard))
-                return ReadBoards(config);
+                return ReadBoard();
 
             if (type == typeof(MiroItem)
                 || type == typeof(MiroStickyNote)
@@ -50,13 +53,11 @@ namespace BH.Adapter.Miro
                 || type == typeof(MiroText))
             {
                 var specificIds = new List<string>();
-                if (!string.IsNullOrWhiteSpace(config.ItemId))
-                    specificIds.Add(config.ItemId);
                 if (ids != null && ids.Count > 0)
                     specificIds.AddRange(ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)));
 
                 if (specificIds.Count > 0)
-                    return ReadSpecificItems(config.BoardId, specificIds);
+                    return ReadSpecificItems(m_BoardId, specificIds);
 
                 return ReadItems(config);
             }
@@ -74,7 +75,7 @@ namespace BH.Adapter.Miro
         {
             if (string.IsNullOrWhiteSpace(boardId))
             {
-                BH.Engine.Base.Compute.RecordError("A BoardId must be provided in the MiroConfig to pull specific items from a board.");
+                BH.Engine.Base.Compute.RecordError("The adapter has no board to pull items from.");
                 return new List<IBHoMObject>();
             }
 

@@ -91,7 +91,6 @@ namespace BH.Adapter.Miro
 
             if (item != null)
             {
-                item.MiroItemId = j["id"]?.ToString() ?? "";
                 item.Position = ParsePosition(j["position"] as JObject);
                 item.Geometry = ParseGeometry(j["geometry"] as JObject);
                 item.ParentId = j["parent"]?["id"]?.ToString() ?? "";
