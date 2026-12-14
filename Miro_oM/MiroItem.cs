@@ -33,14 +33,6 @@ namespace BH.oM.Adapters.Miro
         /**** Properties                                ****/
         /***************************************************/
 
-        [Description("Unique identifier assigned by Miro when the item is created. \n" +
-            "Required for item deletion. Leave empty when creating a new item.")]
-        public virtual string MiroItemId { get; set; } = "";
-
-        [Description("Identifier of the Miro board on which this item is placed. \n" +
-            "Must be set before pushing the item to the adapter.")]
-        public virtual string BoardId { get; set; } = "";
-
         [Description("Position of the item on the board canvas.")]
         public virtual MiroPosition Position { get; set; } = new MiroPosition();
 

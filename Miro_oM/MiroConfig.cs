@@ -32,21 +32,8 @@ namespace BH.oM.Adapters.Miro
         /**** Properties                                ****/
         /***************************************************/
 
-        [Description("Identifier of the Miro board to target for item operations (Pull items, Delete item). \n" +
-            "Required when pulling items from a specific board.")]
-        public virtual string BoardId { get; set; } = "";
-
-        [Description("Filter boards by team identifier when pulling boards.")]
-        public virtual string TeamId { get; set; } = "";
-
-        [Description("Maximum number of results to return per request (1-50 for boards, 10-50 for items).")]
-        public virtual int Limit { get; set; } = 50;
-
-        [Description("Filter items by type when pulling items from a board. Use All to retrieve every item type.")]
+        [Description("Filter items by type when pulling items from the adapter's board. Use All to retrieve every item type.")]
         public virtual MiroItemType ItemType { get; set; } = MiroItemType.All;
-
-        [Description("Identifier of a specific Miro item to retrieve. When set, only that item is returned. Requires BoardId to be set.")]
-        public virtual string ItemId { get; set; } = "";
 
         /***************************************************/
     }
