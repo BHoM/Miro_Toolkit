@@ -33,26 +33,13 @@ namespace BH.Engine.Adapters.Miro
         /***************************************************/
 
         [Description("Creates a MiroConfig object used to supply optional parameters to Miro adapter Pull and Remove operations.")]
-        [Input("boardId", "Board identifier to target when pulling items or deleting items from a board.")]
-        [Input("teamId", "Team identifier used to filter boards when pulling boards.")]
-        [Input("limit", "Maximum number of results per request (1-50 for boards, 10-50 for items).")]
-        [Input("itemType", "Filter to restrict the item type returned when pulling items from a board.")]
-        [Input("itemId", "Identifier of a specific item to retrieve. When set, only that item is returned. Requires boardId to be set.")]
+        [Input("itemType", "Filter to restrict the item type returned when pulling items from the adapter's board.")]
         [Output("config", "A MiroConfig object to pass as the actionConfig parameter of Pull or Remove.")]
-        public static MiroConfig MiroConfig(
-            string boardId = "",
-            string teamId = "",
-            int limit = 50,
-            MiroItemType itemType = MiroItemType.All,
-            string itemId = "")
+        public static MiroConfig MiroConfig(MiroItemType itemType = MiroItemType.All)
         {
             return new MiroConfig
             {
-                BoardId = boardId,
-                TeamId = teamId,
-                Limit = limit,
-                ItemType = itemType,
-                ItemId = itemId
+                ItemType = itemType
             };
         }
 
