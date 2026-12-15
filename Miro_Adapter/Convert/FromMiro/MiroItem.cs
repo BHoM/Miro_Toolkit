@@ -20,7 +20,9 @@
  * along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
  */
 
+using BH.Engine.Adapter;
 using BH.oM.Adapters.Miro;
+using BH.oM.Adapters.Miro.Fragments;
 using BH.oM.Base;
 using System.Collections;
 using System.Collections.Generic;
@@ -34,37 +36,59 @@ namespace BH.Adapter.Miro
         /**** Public Methods - FromMiro                 ****/
         /***************************************************/
 
-        public static MiroItem ItemFromMiro(this string json)
+        public static MiroItem ItemFromMiro(this string json, string boardId)
         {
-            return ParseItem(json.ParseJson());
+            CustomObject j = json.ParseJson();
+            if (j == null)
+                return null;
+
+            MiroItem item = ParseItem(j, boardId);
+            if (item == null)
+                BH.Engine.Base.Compute.RecordNote($"The Miro item is of type '{j.Text("type")}', which is not modelled in the BHoM. Only sticky notes, shapes and text are converted.");
+
+            return item;
         }
 
-        public static List<MiroItem> ItemsFromMiro(this string json)
-        {
-            IEnumerable data = json.ParseJson().Value("data") as IEnumerable;
-            if (data == null)
-                return new List<MiroItem>();
+        /***************************************************/
 
-            return data
-                .OfType<CustomObject>()
-                .Select(ParseItem)
-                .Where(item => item != null)
-                .ToList();
+        // Converts one page of a GET /items response. The cursor for the next page is empty on the last page.
+        // Items of types not modelled in the BHoM are skipped and their types listed, so the caller can report them once.
+        public static List<MiroItem> ItemsFromMiro(this string json, string boardId, out string cursor, out List<string> skippedTypes)
+        {
+            List<MiroItem> items = new List<MiroItem>();
+            skippedTypes = new List<string>();
+
+            CustomObject root = json.ParseJson();
+            cursor = root.Text("cursor");
+
+            IEnumerable data = root.Value("data") as IEnumerable;
+            if (data == null)
+                return items;
+
+            foreach (CustomObject j in data.OfType<CustomObject>())
+            {
+                MiroItem item = ParseItem(j, boardId);
+                if (item != null)
+                    items.Add(item);
+                else
+                    skippedTypes.Add(j.Text("type"));
+            }
+
+            return items;
         }
 
         /***************************************************/
         /**** Private Methods                           ****/
         /***************************************************/
 
-        private static MiroItem ParseItem(CustomObject j)
+        // Returns null for item types not modelled in the BHoM.
+        private static MiroItem ParseItem(CustomObject j, string boardId)
         {
             if (j == null)
                 return null;
 
-            string type = j.Text("type");
-
             MiroItem item;
-            switch (type)
+            switch (j.Text("type"))
             {
                 case "sticky_note":
                     item = ParseStickyNote(j);
@@ -76,17 +100,13 @@ namespace BH.Adapter.Miro
                     item = ParseText(j);
                     break;
                 default:
-                    BH.Engine.Base.Compute.RecordNote($"Miro item of type '{type}' was returned but is not fully modelled in the BHoM oM. \n" +
-                        "Only sticky_note, shape, and text items are converted to typed objects.");
                     return null;
             }
 
-            if (item != null)
-            {
-                item.Position = ParsePosition(j.Child("position"));
-                item.Geometry = ParseGeometry(j.Child("geometry"));
-                item.ParentId = j.Child("parent").Text("id");
-            }
+            item.Position = ParsePosition(j.Child("position"));
+            item.Geometry = ParseGeometry(j.Child("geometry"));
+            item.ParentId = j.Child("parent").Text("id");
+            item.SetAdapterId(new MiroId { Id = j.Text("id"), BoardId = boardId });
 
             return item;
         }
