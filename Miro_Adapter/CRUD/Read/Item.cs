@@ -81,7 +81,8 @@ namespace BH.Adapter.Miro
             List<MiroItem> items = new List<MiroItem>();
             foreach (string itemId in itemIds)
             {
-                string response = SendRequest(HttpMethod.Get, BoardPath() + "/items/" + Uri.EscapeDataString(itemId));
+                string response = SendRequest(HttpMethod.Get, BoardPath() + "/items/" + Uri.EscapeDataString(itemId), null, null,
+                    $"Miro item {itemId} was not found on the board. It may have been removed.");
                 MiroItem item = response?.ItemFromMiro(m_BoardId);
                 if (item != null && type.IsInstanceOfType(item))
                     items.Add(item);

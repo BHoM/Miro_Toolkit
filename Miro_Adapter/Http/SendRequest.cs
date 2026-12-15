@@ -42,7 +42,8 @@ namespace BH.Adapter.Miro
         // Sends a request to the Miro REST API v2 and returns the response body, or null on failure.
         // On a 401 the tokens are refreshed and the request is sent a second time, once only.
         // Error messages give the method, path and status, never a token.
-        private string SendRequest(HttpMethod method, string path, string jsonBody = null, Dictionary<string, string> query = null)
+        // When notFoundWarning is given, a 404 records that warning instead of an error.
+        private string SendRequest(HttpMethod method, string path, string jsonBody = null, Dictionary<string, string> query = null, string notFoundWarning = null)
         {
             string url = m_ApiUrl + path + QueryString(query);
 
@@ -60,6 +61,12 @@ namespace BH.Adapter.Miro
 
             if (status >= 200 && status < 300)
                 return content;
+
+            if (status == 404 && notFoundWarning != null)
+            {
+                BH.Engine.Base.Compute.RecordWarning(notFoundWarning);
+                return null;
+            }
 
             BH.Engine.Base.Compute.RecordError($"Miro request {method} {path} returned {status} {reason}. {StatusHint(status)}\n" +
                 $"Miro response: {Truncate(content)}");
