@@ -43,10 +43,13 @@ namespace BH.oM.Adapters.Miro
         [Description("Cap drawn at the end of the connector.")]
         public virtual MiroCapStyle EndCap { get; set; } = MiroCapStyle.Stealth;
 
-        [Description("Vertical alignment of the caption relative to the connector line.")]
-        public virtual MiroTextAlignVertical TextAlignVertical { get; set; } = MiroTextAlignVertical.Middle;
+        [Description("Text colour of the captions as a hexadecimal colour code (e.g. '#1a1a1a').")]
+        public virtual string TextColour { get; set; } = "#1a1a1a";
 
-        [Description("Orientation of the caption relative to the connector line.")]
+        [Description("Font size of the captions in dp.")]
+        public virtual int FontSize { get; set; } = 14;
+
+        [Description("Orientation of the captions relative to the connector line.")]
         public virtual MiroTextOrientation TextOrientation { get; set; } = MiroTextOrientation.Aligned;
 
         /***************************************************/

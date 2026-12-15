@@ -21,8 +21,8 @@
  */
 
 using BH.oM.Base;
-using BH.oM.Quantities.Attributes;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 
 namespace BH.oM.Adapters.Miro
@@ -41,16 +41,11 @@ namespace BH.oM.Adapters.Miro
         [Description("Miro id of the item the connector ends at, as held in the MiroId fragment of that item.")]
         public virtual string End { get; set; } = "";
 
-        [Description("Visual style properties controlling the line, end caps, and caption placement of the connector.")]
+        [Description("Visual style properties controlling the line, end caps, and caption text of the connector.")]
         public virtual MiroConnectorStyle Style { get; set; } = new MiroConnectorStyle();
 
-        [Description("Caption displayed on the connector. Leave its Content empty for no caption. \n" +
-            "The caption is placed by ContentPosition, so the Position, Width, Height and Rotation of this text are not used.")]
-        public virtual MiroText Content { get; set; } = new MiroText();
-
-        [Ratio]
-        [Description("Position of the caption along the connector, as a value between 0 (start) and 1 (end).")]
-        public virtual double ContentPosition { get; set; } = 0.5;
+        [Description("Captions displayed on the connector, in the order given by Miro. Miro allows up to 20.")]
+        public virtual List<MiroCaption> Captions { get; set; } = new List<MiroCaption>();
 
         [Description("Date and time the connector was created, in UTC. Populated on Pull; ignored on Push. The default value means not set.")]
         public virtual DateTime DateCreated { get; set; } = default(DateTime);
