@@ -24,7 +24,9 @@ using BH.Adapter;
 using BH.oM.Adapter;
 using BH.oM.Adapters.Miro;
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BH.Adapter.Miro
 {
@@ -36,24 +38,50 @@ namespace BH.Adapter.Miro
 
         protected override int IDelete(Type type, IEnumerable<object> ids, ActionConfig actionConfig = null)
         {
-            int deletedCount = 0;
-            MiroConfig config = actionConfig as MiroConfig ?? new MiroConfig();
-            if (type == typeof(MiroItem)
-                || type == typeof(MiroStickyNote)
-                || type == typeof(MiroShape)
-                || type == typeof(MiroText))
+            if (!CheckConnected())
+                return 0;
+
+            if (type == null || !typeof(MiroItem).IsAssignableFrom(type))
             {
-                foreach (object id in ids)
-                {
-                    if (DeleteItem(m_BoardId, id?.ToString()))
-                        deletedCount++;
-                }
-                return deletedCount;
+                BH.Engine.Base.Compute.RecordError($"Remove is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
+                    "Supported types are: MiroItem, MiroStickyNote, MiroShape, MiroText.");
+                return 0;
             }
 
-            BH.Engine.Base.Compute.RecordError($"Remove is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
-                "Supported types are: MiroItem, MiroStickyNote, MiroShape, MiroText.");
-            return 0;
+            // The base adapter passes null to mean "every object of this type". On a shared board that is too destructive, so it is refused.
+            if (ids == null)
+            {
+                BH.Engine.Base.Compute.RecordError("Removing every item of a type from a Miro board is not supported. Remove items by their MiroId instead.");
+                return 0;
+            }
+
+            int deletedCount = 0;
+            foreach (string id in FlattenIds(ids))
+            {
+                if (DeleteItem(id))
+                    deletedCount++;
+            }
+            return deletedCount;
+        }
+
+        /***************************************************/
+        /**** Private Methods                           ****/
+        /***************************************************/
+
+        // AdapterIds returns a list when an object has several ids, so lists are flattened.
+        private static IEnumerable<string> FlattenIds(IEnumerable<object> ids)
+        {
+            foreach (object id in ids)
+            {
+                IEnumerable list = id as IEnumerable;
+                IEnumerable<object> values = id is string || list == null ? new List<object> { id } : list.Cast<object>();
+                foreach (object value in values)
+                {
+                    string text = value?.ToString();
+                    if (!string.IsNullOrWhiteSpace(text))
+                        yield return text;
+                }
+            }
         }
 
         /***************************************************/
