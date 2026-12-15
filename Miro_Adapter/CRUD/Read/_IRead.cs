@@ -23,7 +23,9 @@
 using BH.Adapter;
 using BH.oM.Adapter;
 using BH.oM.Adapters.Miro;
+using BH.oM.Adapters.Miro.Requests;
 using BH.oM.Base;
+using BH.oM.Data.Requests;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -60,6 +62,28 @@ namespace BH.Adapter.Miro
             BH.Engine.Base.Compute.RecordError($"Pull is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
                 "Supported types are: MiroBoard, MiroItem, MiroStickyNote, MiroShape, MiroText.");
             return new List<IBHoMObject>();
+        }
+
+        /***************************************************/
+
+        // Pull with a MiroIdRequest arrives here, at the IRequest fallback of the base adapter.
+        protected override IEnumerable<IBHoMObject> Read(IRequest request, ActionConfig actionConfig = null)
+        {
+            MiroIdRequest idRequest = request as MiroIdRequest;
+            if (idRequest == null)
+                return base.Read(request, actionConfig);
+
+            if (!CheckConnected())
+                return new List<IBHoMObject>();
+
+            // An empty list must not fall through to "read everything".
+            if (idRequest.ItemIds == null || idRequest.ItemIds.Count == 0)
+            {
+                BH.Engine.Base.Compute.RecordWarning("The MiroIdRequest has no item ids, so nothing was pulled.");
+                return new List<IBHoMObject>();
+            }
+
+            return ReadItems(typeof(MiroItem), idRequest.ItemIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToList());
         }
 
         /***************************************************/
