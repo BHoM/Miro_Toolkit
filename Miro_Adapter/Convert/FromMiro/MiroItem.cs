@@ -40,48 +40,60 @@ namespace BH.Adapter.Miro
 
         public static MiroItem ItemFromMiro(this string json, string boardId)
         {
-            CustomObject j = json.ParseJson();
-            if (j == null)
-                return null;
-
-            MiroItem item = ParseItem(j, boardId);
-            if (item == null)
-                BH.Engine.Base.Compute.RecordNote($"The Miro item is of type '{j.Text("type")}', which is not modelled in the BHoM. Only sticky notes, shapes and text are converted.");
-
-            return item;
+            return json.ItemRecordFromMiro(boardId)?.Item;
         }
 
         /***************************************************/
 
-        // Converts one page of a GET /items response. The cursor for the next page is empty on the last page.
-        // Items of types not modelled in the BHoM are skipped and their types listed, so the caller can report them once.
-        public static List<MiroItem> ItemsFromMiro(this string json, string boardId, out string cursor, out List<string> skippedTypes)
+        public static ItemRecord ItemRecordFromMiro(this string json, string boardId)
         {
-            List<MiroItem> items = new List<MiroItem>();
-            skippedTypes = new List<string>();
+            CustomObject j = json.ParseJson();
+            return j == null ? null : ParseItemRecord(j, boardId);
+        }
 
-            CustomObject root = json.ParseJson();
-            cursor = root.Text("cursor");
+        /***************************************************/
 
-            IEnumerable data = root.Value("data") as IEnumerable;
-            if (data == null)
-                return items;
+        // Converts one page of a GET /items response.
+        public static List<ItemRecord> ItemRecordsFromMiro(this string json, string boardId)
+        {
+            return json.ParseJson().DataObjects().Select(j => ParseItemRecord(j, boardId)).ToList();
+        }
 
-            foreach (CustomObject j in data.OfType<CustomObject>())
-            {
-                MiroItem item = ParseItem(j, boardId);
-                if (item != null)
-                    items.Add(item);
-                else
-                    skippedTypes.Add(j.Text("type"));
-            }
+        /***************************************************/
 
-            return items;
+        // The cursor for the next page of a paged response. Empty on the last page.
+        public static string CursorFromMiro(this string json)
+        {
+            return json.ParseJson().Text("cursor");
         }
 
         /***************************************************/
         /**** Private Methods                           ****/
         /***************************************************/
+
+        private static IEnumerable<CustomObject> DataObjects(this CustomObject root)
+        {
+            IEnumerable data = root.Value("data") as IEnumerable;
+            return data == null ? new List<CustomObject>() : data.OfType<CustomObject>();
+        }
+
+        private static ItemRecord ParseItemRecord(CustomObject j, string boardId)
+        {
+            string parentId = j.Child("parent").Text("id");
+            string relativeTo = j.Child("position").Text("relativeTo");
+            string shape = j.Text("type") == "shape" ? j.Child("data").Text("shape") : "";
+            MiroShapeType shapeType;
+
+            return new ItemRecord
+            {
+                Item = ParseItem(j, boardId),
+                Id = j.Text("id"),
+                Type = j.Text("type"),
+                ParentId = parentId,
+                IsFrameRelative = relativeTo == "parent_top_left" || (relativeTo == "" && parentId != ""),
+                UnknownShape = shape == "" || TryParseShapeType(shape, out shapeType) ? "" : shape
+            };
+        }
 
         // Returns null for item types not modelled in the BHoM.
         private static MiroItem ParseItem(CustomObject j, string boardId)
@@ -101,6 +113,9 @@ namespace BH.Adapter.Miro
                 case "text":
                     item = ParseText(j);
                     break;
+                case "frame":
+                    item = ParseFrame(j);
+                    break;
                 default:
                     return null;
             }
@@ -111,6 +126,8 @@ namespace BH.Adapter.Miro
             item.Height = geometry.Number("height", 0);
             item.Rotation = RotationFromMiro(geometry.Number("rotation", 0));
             item.ParentId = j.Child("parent").Text("id");
+            item.DateCreated = j.Date("createdAt");
+            item.LastModified = j.Date("modifiedAt");
             item.SetAdapterId(new MiroId { Id = j.Text("id"), BoardId = boardId });
 
             return item;
@@ -217,22 +234,40 @@ namespace BH.Adapter.Miro
 
         private static MiroShapeType ParseShapeType(string value)
         {
+            MiroShapeType shapeType;
+            TryParseShapeType(value, out shapeType);
+            return shapeType;
+        }
+
+        // Returns false, with a rectangle, for outlines that have no MiroShapeType.
+        private static bool TryParseShapeType(string value, out MiroShapeType shapeType)
+        {
             switch (value)
             {
-                case "round_rectangle": return MiroShapeType.RoundRectangle;
-                case "circle":          return MiroShapeType.Circle;
-                case "triangle":        return MiroShapeType.Triangle;
-                case "rhombus":         return MiroShapeType.Rhombus;
-                case "parallelogram":   return MiroShapeType.Parallelogram;
-                case "trapezoid":       return MiroShapeType.Trapezoid;
-                case "pentagon":        return MiroShapeType.Pentagon;
-                case "hexagon":         return MiroShapeType.Hexagon;
-                case "octagon":         return MiroShapeType.Octagon;
-                case "star":            return MiroShapeType.Star;
-                case "cross":           return MiroShapeType.Cross;
-                case "arrow":           return MiroShapeType.Arrow;
-                case "callout":         return MiroShapeType.Callout;
-                default:                return MiroShapeType.Rectangle;
+                case "rectangle":                     shapeType = MiroShapeType.Rectangle; return true;
+                case "round_rectangle":               shapeType = MiroShapeType.RoundRectangle; return true;
+                case "circle":                        shapeType = MiroShapeType.Circle; return true;
+                case "triangle":                      shapeType = MiroShapeType.Triangle; return true;
+                case "rhombus":                       shapeType = MiroShapeType.Rhombus; return true;
+                case "parallelogram":                 shapeType = MiroShapeType.Parallelogram; return true;
+                case "trapezoid":                     shapeType = MiroShapeType.Trapezoid; return true;
+                case "pentagon":                      shapeType = MiroShapeType.Pentagon; return true;
+                case "hexagon":                       shapeType = MiroShapeType.Hexagon; return true;
+                case "octagon":                       shapeType = MiroShapeType.Octagon; return true;
+                case "star":                          shapeType = MiroShapeType.Star; return true;
+                case "cross":                         shapeType = MiroShapeType.Cross; return true;
+                case "right_arrow":                   shapeType = MiroShapeType.Arrow; return true;
+                case "arrow":                         shapeType = MiroShapeType.Arrow; return true;
+                case "wedge_round_rectangle_callout": shapeType = MiroShapeType.Callout; return true;
+                case "callout":                       shapeType = MiroShapeType.Callout; return true;
+                case "left_arrow":                    shapeType = MiroShapeType.LeftArrow; return true;
+                case "left_right_arrow":              shapeType = MiroShapeType.LeftRightArrow; return true;
+                case "flow_chart_predefined_process": shapeType = MiroShapeType.PredefinedProcess; return true;
+                case "cloud":                         shapeType = MiroShapeType.Cloud; return true;
+                case "can":                           shapeType = MiroShapeType.Can; return true;
+                case "left_brace":                    shapeType = MiroShapeType.LeftBrace; return true;
+                case "right_brace":                   shapeType = MiroShapeType.RightBrace; return true;
+                default:                              shapeType = MiroShapeType.Rectangle; return false;
             }
         }
 
