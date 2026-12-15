@@ -27,6 +27,8 @@ using BH.oM.Base;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace BH.Adapter.Miro
 {
@@ -103,8 +105,11 @@ namespace BH.Adapter.Miro
                     return null;
             }
 
-            item.Position = ParsePosition(j.Child("position"));
-            item.Geometry = ParseGeometry(j.Child("geometry"));
+            CustomObject geometry = j.Child("geometry");
+            item.Position = j.Child("position").PositionFromMiro();
+            item.Width = geometry.Number("width", 0);
+            item.Height = geometry.Number("height", 0);
+            item.Rotation = RotationFromMiro(geometry.Number("rotation", 0));
             item.ParentId = j.Child("parent").Text("id");
             item.SetAdapterId(new MiroId { Id = j.Text("id"), BoardId = boardId });
 
@@ -118,7 +123,7 @@ namespace BH.Adapter.Miro
 
             return new MiroStickyNote
             {
-                Content = data.Text("content"),
+                Content = HtmlToText(data.Text("content")),
                 Shape = ParseStickyNoteShape(data.Text("shape")),
                 Style = new MiroStickyNoteStyle
                 {
@@ -137,7 +142,7 @@ namespace BH.Adapter.Miro
             return new MiroShape
             {
                 ShapeType = ParseShapeType(data.Text("shape")),
-                Content = data.Text("content"),
+                Content = HtmlToText(data.Text("content")),
                 Style = new MiroShapeStyle
                 {
                     FillColour = style.Text("fillColor", "#ffffff"),
@@ -157,7 +162,7 @@ namespace BH.Adapter.Miro
 
             return new MiroText
             {
-                Content = data.Text("content"),
+                Content = HtmlToText(data.Text("content")),
                 Style = new MiroTextStyle
                 {
                     Colour = style.Text("color", "#1a1a1a"),
@@ -167,23 +172,19 @@ namespace BH.Adapter.Miro
             };
         }
 
-        private static MiroPosition ParsePosition(CustomObject j)
+        // Miro stores content as HTML: text typed in the Miro UI comes back as "<p>...</p>".
+        // Paragraphs and line breaks become new lines, other tags are dropped and entities such as &amp; are decoded.
+        private static string HtmlToText(string html)
         {
-            return new MiroPosition
-            {
-                X = j.Number("x", 0),
-                Y = j.Number("y", 0)
-            };
-        }
+            if (string.IsNullOrEmpty(html))
+                return "";
 
-        private static MiroGeometry ParseGeometry(CustomObject j)
-        {
-            return new MiroGeometry
-            {
-                Width = j.Number("width", 200),
-                Height = j.Number("height", 0),
-                Rotation = j.Number("rotation", 0)
-            };
+            string text = Regex.Replace(html, @"<br\s*/?>", "\n", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"</p\s*>", "\n", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"<[^>]*>", "");
+            text = WebUtility.HtmlDecode(text);
+
+            return text.Trim('\n', '\r');
         }
 
         private static MiroStickyNoteShape ParseStickyNoteShape(string value)
