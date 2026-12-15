@@ -2,195 +2,257 @@
 
 ## Overview
 
-The Miro Toolkit allows you to connect BHoM workflows to Miro boards. You can create boards, add content to them (sticky notes, shapes, and text items), read existing boards and their contents back into BHoM, and delete boards or items. All of this is done from within a BHoM environment such as Grasshopper.
+The Miro Toolkit connects BHoM workflows to a Miro board. You can push sticky notes, shapes and text to the board, pull the board's items back into BHoM, and remove items. Everything runs from a BHoM environment such as Grasshopper.
+
+Each `MiroAdapter` works with **one board**, given by its URL.
 
 ---
 
-## Getting Started
+## One-time setup
 
-### Step 1: Get a Miro API Token
+### 1. Get the app credentials and your tokens
 
-Before using the toolkit you need a Miro API access token. This is a personal credential tied to your Miro account.
+The toolkit talks to Miro through a Miro app installed on your team. You need four values:
 
-1. Log in at [miro.com](https://miro.com).
-2. Go to **Profile Settings** and open the **Apps** section, or visit [miro.com/app/settings/user-profile/apps](https://miro.com/app/settings/user-profile/apps).
-3. Create a new app and copy the access token it provides.
+| Value | Belongs to | Lifetime |
+|---|---|---|
+| Client ID | The app: the same for everyone | Permanent |
+| Client secret | The app: the same for everyone | Permanent |
+| Access token | You and your team | 60 minutes |
+| Refresh token | You and your team | 60 days, replaced on every refresh |
 
-Your token is personal. Keep it private. Do not paste it into a script file, commit it to a repository, or share it with others. Pass it directly into the adapter component each session.
+- **Client ID and secret:** get them from the app owner, or from the app's **App Credentials** in the Miro developer settings.
+- **Tokens:** authorise the app for your Miro account in the team where it is installed. Miro returns an access token and a refresh token. See Miro's [OAuth 2.0 guide](https://developers.miro.com/docs/getting-started-with-oauth). On a Miro Enterprise plan, authorising the app needs your company's approval first.
+- **Scopes:** the app needs `boards:read` and `boards:write`.
+- **Board access:** a token only sees boards in the team the app is installed on.
 
-### Step 2: Install the Toolkit
+### 2. Store the credentials in user environment variables
 
-Build the Miro_Toolkit solution in Visual Studio. The post-build step copies the assemblies to `C:\ProgramData\BHoM\Assemblies` automatically. Once they are there, they will be available in your BHoM environment the next time it starts.
+Store the four values once, in PowerShell. To keep them out of your shell history and screen, copy each value to the clipboard and run the matching line:
 
-### Step 3: Create the Adapter
+```powershell
+[Environment]::SetEnvironmentVariable('MIRO_CLIENT_ID', (Get-Clipboard).Trim(), 'User')
+```
 
-In your BHoM environment, place a `MiroAdapter` component. Connect your API token to the `token` input. The adapter handles all communication with the Miro API. You do not normally need to change the `baseUrl` input.
+```powershell
+[Environment]::SetEnvironmentVariable('MIRO_CLIENT_SECRET', (Get-Clipboard).Trim(), 'User')
+```
+
+```powershell
+[Environment]::SetEnvironmentVariable('MIRO_ACCESS_TOKEN', (Get-Clipboard).Trim(), 'User')
+```
+
+```powershell
+[Environment]::SetEnvironmentVariable('MIRO_REFRESH_TOKEN', (Get-Clipboard).Trim(), 'User')
+```
+
+Keep these values private. Never put a token or the secret in a script file, a panel, a chat or a repository. That includes commands for checking tokens: read the value from the clipboard or a file, as above, rather than typing it into the command.
+
+### 3. Install the toolkit
+
+Build the Miro_Toolkit solution in Visual Studio. The post-build step copies the assemblies to `C:\ProgramData\BHoM\Assemblies`. Close Rhino and Excel first, because the copy fails while they have the assemblies loaded.
 
 ---
 
-## Creating a Board
+## Tokens and automatic refresh
 
-Use the `MiroBoard` Create component to define a new board. The inputs are:
+- **Reading:** the adapter reads the tokens from the **user** environment variables each time it needs them. A Rhino session started before you set them, or before a refresh, still finds the current values.
+- **Refreshing:** when Miro rejects an expired access token, the adapter refreshes it, saves the new access and refresh tokens to the same variables, and sends the request again. A note on the component says: "Miro access token refreshed; new tokens saved to the user environment variables."
+- **Several sessions:** if another Rhino or Excel session has already refreshed, the adapter picks up the stored token instead of refreshing again. The note says: "Using the Miro access token refreshed by another session."
+- **Expired refresh token:** a refresh token lasts 60 days. If it expires or is revoked, the adapter records an error. Authorise the app again and store the new tokens as in step 2.
 
-- `name`: the name that will appear in Miro (up to 60 characters)
-- `description`: an optional description (up to 300 characters)
-- `teamId`: optional, places the board in a specific Miro team workspace
-- `projectId`: optional, associates the board with a Miro project
-
-Connect the board to a `Push` component along with the adapter and run it. After the push completes, the `MiroBoardId` and `ViewLink` fields on the object will be filled in automatically. Keep a note of the `MiroBoardId` as you will need it to add items to the board.
+To use different variable names, set them on `Create MiroSettings`.
 
 ---
 
-## Adding Items to a Board
+## Example Grasshopper setup
 
-Each item type has its own Create component. For all item types you must set the `boardId` input to the `MiroBoardId` of the target board.
+```
+[C# Script: clientId, clientSecret] ──► [Create MiroSettings] ──┐
+                                                                ├──► [MiroAdapter] ──► adapter
+[Panel: board URL] ─────────────────────────────────────────────┤
+[Boolean Toggle: active] ───────────────────────────────────────┘
 
-After pushing any item, the `MiroItemId` field on the object will be filled in. Keep this value if you need to retrieve or delete the item later.
+[Construct Point] ──► [Create MiroStickyNote (content, position, ...)] ──► [Push] ◄── adapter
+                                                                             │
+                                                                             ▼ objects (with MiroId)
+                                                     [Create MiroIdRequest] ──► [Pull] or [Remove] ◄── adapter
 
-### Sticky Notes
+[Type: MiroStickyNote] ──► [Pull] ◄── adapter ──► notes on the board
+```
 
-Use the `MiroStickyNote` Create component. Inputs:
+1. **Credentials.** Add a C# Script component with no inputs and two outputs, `clientId` and `clientSecret`, and paste in this `RunScript` method. It works in the Rhino 7 and Rhino 8 C# components.
+
+   ```csharp
+   private void RunScript(ref object clientId, ref object clientSecret)
+   {
+       // Read from the user environment, not the process environment:
+       // Rhino only sees the process environment as it was when Rhino started.
+       string id = System.Environment.GetEnvironmentVariable("MIRO_CLIENT_ID", System.EnvironmentVariableTarget.User);
+       string secret = System.Environment.GetEnvironmentVariable("MIRO_CLIENT_SECRET", System.EnvironmentVariableTarget.User);
+
+       if (string.IsNullOrWhiteSpace(id))
+           Component.AddRuntimeMessage(Grasshopper.Kernel.GH_RuntimeMessageLevel.Error, "User environment variable MIRO_CLIENT_ID is not set.");
+       if (string.IsNullOrWhiteSpace(secret))
+           Component.AddRuntimeMessage(Grasshopper.Kernel.GH_RuntimeMessageLevel.Error, "User environment variable MIRO_CLIENT_SECRET is not set.");
+
+       clientId = id == null ? "" : id.Trim();
+       clientSecret = secret == null ? "" : secret.Trim();
+   }
+   ```
+
+   Connect the outputs straight into `Create MiroSettings`. Don't connect them to a panel, which would show the secret and could save it in the .gh file. The tokens don't pass through the definition at all: the adapter reads them itself.
+
+2. **Adapter.** Connect the settings, the board URL (for example `https://miro.com/app/board/uXjVEDUVwWU=/`, or just the board id) and a Boolean Toggle to `MiroAdapter`. Set the toggle to true to connect. While it is false the adapter does nothing, so you can edit the definition without calling Miro.
+
+3. **Check the connection.** Pull `MiroBoard` to get the board's name, description, team and link.
+
+4. **Push items.** Create items with `Create MiroStickyNote`, `MiroShape` or `MiroText` and push them. Each pushed object comes back with a `MiroId` fragment.
+
+5. **Pull or remove them.** Pass the pushed objects to `Create MiroIdRequest`, then use the request with Pull or Remove. Or pull or remove by type, as described below.
+
+---
+
+## Items
+
+All items have these properties:
+
+| Property | Description |
+|---|---|
+| `Position` | Centre of the item, as a BHoM `Point`. Z is ignored. See Coordinates below. |
+| `Width` | Width in Miro board units |
+| `Height` | Height in Miro board units. 0 lets Miro size the item from its content. |
+| `Rotation` | Rotation about the centre, in radians, anticlockwise positive as seen in Rhino's Top view |
+| `ParentId` | Id of the frame the item sits in; empty for items on the canvas |
+
+### Sticky notes
+
+Use `Create MiroStickyNote`.
 
 | Input | Description |
 |---|---|
-| `boardId` | The ID of the board to add the note to |
-| `content` | The text to display on the note |
-| `x`, `y` | Position on the board canvas (0, 0 is the centre) |
-| `width` | Width of the note in pixels |
-| `colour` | Background colour, chosen from a named list (see Colour Options below) |
+| `content` | Text of the note |
+| `position` | Centre point; null means the canvas centre |
+| `width` | Width. Miro sets the height from the width. |
+| `colour` | Background colour, from a named list (see Colour options) |
 | `shape` | `Square` or `Rectangle` |
-| `style` | Optional: a `MiroStickyNoteStyle` object for fine-grained control |
+| `style` | Optional `MiroStickyNoteStyle` for alignment |
+
+Miro does not rotate sticky notes.
 
 ### Shapes
 
-Use the `MiroShape` Create component. Inputs:
+Use `Create MiroShape`.
 
 | Input | Description |
 |---|---|
-| `boardId` | The ID of the board to add the shape to |
-| `shapeType` | The outline of the shape (see Shape Types below) |
-| `content` | Optional text label displayed inside the shape |
-| `x`, `y` | Position on the board canvas |
-| `width`, `height` | Dimensions in pixels |
-| `style` | Optional: a `MiroShapeStyle` object for fill, border, and text settings |
+| `shapeType` | Outline of the shape (see Shape types) |
+| `content` | Optional label inside the shape |
+| `position` | Centre point |
+| `width`, `height` | Size |
+| `rotation` | Radians, anticlockwise positive |
+| `style` | Optional `MiroShapeStyle` for fill, border and text |
 
-### Text Items
+### Text
 
-Use the `MiroText` Create component. Inputs:
+Use `Create MiroText`.
 
 | Input | Description |
 |---|---|
-| `boardId` | The ID of the board to add the text to |
-| `content` | The text to display |
-| `x`, `y` | Position on the board canvas |
-| `width` | Width of the text box in pixels |
-| `style` | Optional: a `MiroTextStyle` object for colour, font size, and alignment |
+| `content` | Text to show |
+| `position` | Centre point |
+| `width` | Width of the text box. Miro sets the height from the content. |
+| `rotation` | Radians, anticlockwise positive |
+| `style` | Optional `MiroTextStyle` for colour, font size, alignment and a hex background colour |
+
+### Bounding box
+
+`Query BoundingBox` gives the box around an item, rotation included, for drawing in Rhino. An item whose height is still 0 gives a flat box. Pull it after pushing to get the height Miro gave it.
 
 ---
 
-## Reading Boards and Items
+## Pulling
 
-Use the `Pull` component with your adapter to retrieve data from Miro.
+| To read | Connect to Pull |
+|---|---|
+| The connected board | Type `MiroBoard` |
+| Every sticky note, shape and text on the board | Type `MiroItem` |
+| One kind of item | Type `MiroStickyNote`, `MiroShape` or `MiroText` |
+| Specific items | A `MiroIdRequest` |
 
-### Getting a List of Boards
-
-Set the type input to `MiroBoard`. You can optionally connect a `MiroConfig` object with:
-
-- `teamId`: filters boards to a specific Miro team
-- `limit`: the maximum number of boards to return (up to 50)
-
-The returned objects will have `MiroBoardId`, `Name`, `Description`, and `ViewLink` filled in.
-
-### Getting Items on a Board
-
-Set the type input to `MiroItem` (or a more specific type such as `MiroStickyNote` or `MiroShape`). You must connect a `MiroConfig` with `boardId` set to the board you want to read from.
-
-Optional `MiroConfig` settings:
-
-- `itemType`: filter the results by type (for example, `StickyNote`, `Shape`, `Text`, or `All`)
-- `limit`: the maximum number of items to return (up to 50)
-
-### Getting a Specific Item
-
-Create a `MiroConfig` with `boardId` set to the board the item belongs to and `itemId` set to the `MiroItemId` of the item you want. Connect that config to a `Pull` component with the item type set. Only that item will be returned.
+- **Paging:** the adapter reads the board in pages of 50, up to 10,000 items.
+- **Other item types:** images, frames, cards and other types are skipped, with one note listing them.
+- **Content as plain text:** Miro stores content as HTML. Pull returns plain text: paragraphs and line breaks become new lines, and other formatting is dropped.
+- **Removed items:** an id that is no longer on the board gives the warning "Miro item … was not found on the board. It may have been removed."
 
 ---
 
-## Deleting Boards and Items
+## Removing
 
-Use the `Remove` component with your adapter.
+| To remove | Connect to Remove |
+|---|---|
+| Specific items | A `MiroIdRequest` |
+| Every item of one type on the board | The type, e.g. `MiroShape`. **This includes items other people created.** |
 
-### Deleting a Board
+### MiroIdRequest
 
-Set the type to `MiroBoard`. Pass the `MiroBoardId` as the ID. The board and all of its content will be permanently deleted from Miro.
+`Create MiroIdRequest` builds the request in one of two ways:
 
-### Deleting an Item
+- **From objects:** pass objects that were pushed or pulled. It reads their `MiroId` fragments and warns about objects that have none.
+- **From ids:** pass a list of Miro item ids. The Miro UI doesn't show item ids, so this way suits ids you saved from an earlier push or pull.
 
-Set the type to the relevant item type (`MiroStickyNote`, `MiroShape`, or `MiroText`). Pass the `MiroItemId` as the ID. You must also connect a `MiroConfig` with `boardId` set to the board the item belongs to.
+An empty request does nothing and gives a warning.
 
----
-
-## Position and Coordinates
-
-Positions on a Miro board use the following coordinate system:
-
-- (0, 0) is the centre of the canvas
-- X increases to the right
-- Y increases downward
-- Units are device-independent pixels (dp), which correspond roughly to screen pixels at standard zoom
+Boards can't be created or removed from the toolkit. Manage them in Miro.
 
 ---
 
-## Colour Options
+## Coordinates
 
-Sticky note colours are chosen from a fixed list of named values:
+Positions follow Rhino's convention, so a board drawn in Rhino's Top view looks the same in Miro:
+
+- (0, 0) is the centre of the board canvas.
+- X increases to the right, and Y increases **upwards**.
+- Miro's own Y axis points down the screen. The adapter flips Y in both directions, which also reverses the direction of rotation.
+- 1 Miro board unit is 1 model unit.
+- Rotation is in radians, anticlockwise positive. The adapter converts it to and from Miro's clockwise degrees with the Localisation_Toolkit.
+
+---
+
+## Colour options
+
+Sticky note colours come from a fixed list:
 
 `LightYellow`, `Yellow`, `Orange`, `LightGreen`, `Green`, `DarkGreen`, `Cyan`, `LightPink`, `Pink`, `Violet`, `Red`, `LightBlue`, `Blue`, `DarkBlue`, `Gray`, `Black`
 
-Shape fill colours, border colours, and text colours are provided as hex colour codes, for example `#ffffff` for white or `#1a1a1a` for near-black.
+Shape fill, border and text colours are hex codes, for example `#ffffff` for white or `#1a1a1a` for near-black. A text background must be a hex code; `transparent` (the default) means no background.
 
 ---
 
-## Shape Types
-
-The following shape types are available for the `MiroShape` component:
+## Shape types
 
 `Rectangle`, `RoundRectangle`, `Circle`, `Triangle`, `Rhombus`, `Parallelogram`, `Trapezoid`, `Pentagon`, `Hexagon`, `Octagon`, `Star`, `Cross`, `Arrow`, `Callout`
 
 ---
 
-## Using MiroConfig
+## Troubleshooting
 
-`MiroConfig` is a settings object you can connect to `Pull` and `Remove` components to provide additional context. Create one using the `MiroConfig` Create component. Its inputs are:
-
-| Input | Used for |
+| Message | Cause and fix |
 |---|---|
-| `boardId` | Required when pulling or deleting items |
-| `teamId` | Optional filter when pulling boards |
-| `limit` | Controls how many results are returned per request |
-| `itemType` | Filters the type of items returned when pulling items |
-| `itemId` | Retrieves a single specific item by its ID (requires `boardId`) |
-
----
-
-## Common Patterns
-
-**Create a board and immediately add items to it**
-
-Push a `MiroBoard` first, capture the resulting `MiroBoardId` from the output, then use that ID as the `boardId` input on your item Create components before pushing them.
-
-**Read all items of one type from a board**
-
-Use `Pull` with type `MiroStickyNote` (or another type) and a `MiroConfig` with the `boardId` set. Items of other types on the same board will be filtered out automatically.
-
-**Clean up after testing**
-
-Push a temporary board, use it for testing, then pass its `MiroBoardId` to a `Remove` component to delete the whole board and its contents in one step.
+| "Adapter is not connected…" | Set `active` to true and read the adapter component's errors. |
+| Missing environment variable, with setup commands | A token variable isn't set. Store it as in the one-time setup. |
+| 404 Not Found | The board URL is wrong, or the board isn't in the team the app is installed on. |
+| 403 Forbidden | The app is missing the `boards:read`/`boards:write` scopes, or the board is in another team. |
+| 400 Bad Request | Miro rejected a field; the message includes Miro's response, which names it. |
+| 429 Too Many Requests | Miro's rate limit. Wait a minute and try again. |
+| Refreshing failed | The refresh token has expired (after 60 days) or was already used. Authorise the app again and store the new tokens. |
 
 ---
 
 ## Limitations
 
-- The adapter creates new items each time you push. Pushing the same object twice creates two separate items in Miro. There is no built-in update operation.
-- Miro applies rate limits to its API. If you push a large number of items quickly and start seeing errors, add a small pause between operations.
-- Only the item types listed in this guide (sticky notes, shapes, text) are fully supported. Other item types (images, cards, frames) can be read back but are not converted into typed BHoM objects.
+- Push only creates. Pushing the same object twice creates two items, and there is no update yet.
+- If any object in a Push fails, BHoM's Push returns no objects, even those Miro created. Look on the board for items that were created.
+- Only sticky notes, shapes and text are converted. Other item types are skipped on Pull.
+- Formatting in content (bold, links) is lost on Pull.
+- Items inside frames have a `ParentId`, but frames themselves are not supported yet.
