@@ -22,6 +22,7 @@
 
 using BH.oM.Adapters.Miro;
 using BH.oM.Base.Attributes;
+using BH.oM.Geometry;
 using System.ComponentModel;
 
 namespace BH.Engine.Adapters.Miro
@@ -35,17 +36,15 @@ namespace BH.Engine.Adapters.Miro
         [Description("Creates a MiroStickyNote object representing a sticky note item on a Miro board. \n" +
             "Push this object via the MiroAdapter to add the sticky note to a board.")]
         [Input("content", "Text content of the sticky note.")]
-        [Input("x", "Horizontal position on the board canvas in dp. Defaults to 0 (canvas centre).")]
-        [Input("y", "Vertical position on the board canvas in dp. Defaults to 0 (canvas centre).")]
-        [Input("width", "Width of the sticky note in dp.")]
+        [Input("position", "Centre of the sticky note on the board, in Rhino's convention (Y upwards in the Top view). Z is ignored. Defaults to the canvas centre when null.")]
+        [Input("width", "Width of the sticky note in Miro board units. Miro sizes the height from the width.")]
         [Input("colour", "Background fill colour of the sticky note.")]
         [Input("shape", "Shape variant of the sticky note (square or rectangle).")]
         [Input("style", "Optional style override. When null, the colour parameter is applied to a default style.")]
         [Output("stickyNote", "A MiroStickyNote object ready to be pushed via the MiroAdapter.")]
         public static MiroStickyNote MiroStickyNote(
             string content = "",
-            double x = 0,
-            double y = 0,
+            Point position = null,
             double width = 200,
             MiroStickyNoteColour colour = MiroStickyNoteColour.LightYellow,
             MiroStickyNoteShape shape = MiroStickyNoteShape.Square,
@@ -58,8 +57,8 @@ namespace BH.Engine.Adapters.Miro
                 Content = content,
                 Shape = shape,
                 Style = resolvedStyle,
-                Position = new MiroPosition { X = x, Y = y },
-                Geometry = new MiroGeometry { Width = width }
+                Position = new Point { X = position?.X ?? 0, Y = position?.Y ?? 0, Z = 0 },
+                Width = width
             };
         }
 
