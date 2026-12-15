@@ -1,42 +1,36 @@
 # Miro Toolkit for BHoM
 
-The Miro Toolkit connects the [Buildings and Habitats object Model (BHoM)](https://bhom.xyz) to [Miro](https://miro.com), a collaborative online whiteboard platform.
+The Miro Toolkit connects the [Buildings and Habitats object Model (BHoM)](https://bhom.xyz) to [Miro](https://miro.com), a collaborative online whiteboard.
 
 ## Purpose
 
-Design and engineering workflows increasingly rely on shared visual spaces for planning, coordination, and communication. This toolkit allows BHoM workflows to read and write content on Miro boards, enabling teams to:
+Design and engineering teams plan, coordinate and communicate on shared visual boards. This toolkit lets BHoM workflows write content to a Miro board and read it back, so teams can:
 
-- Generate boards and populate them with data from BHoM models
-- Create sticky notes, shapes, and text items from a script or Grasshopper definition
-- Read board content back into BHoM for further processing
-- Delete boards and items as part of automated workflows
+- Create sticky notes, shapes and text on a board from a Grasshopper definition or a script
+- Read the items on a board back into BHoM for further processing
+- Remove items they pushed, or every item of one type
 
-This opens up possibilities such as placing analysis results on a board automatically, generating visual diagrams from structural data, or keeping a Miro board in sync with a BHoM model.
+For example, it can place analysis results on a board automatically, or lay out a diagram drawn in Rhino on a board.
 
-## Getting an API Token
+## How it connects
 
-To use this toolkit you need a Miro API access token. This is a personal credential that authorises requests on your behalf.
+- **One adapter per board.** The `MiroAdapter` takes the board's URL, a `MiroSettings` object with the Miro app's credentials, and an `active` toggle.
+- **Tokens stay out of your definitions.** The adapter reads the access and refresh tokens from user environment variables (`MIRO_ACCESS_TOKEN` and `MIRO_REFRESH_TOKEN` by default).
+- **Automatic refresh.** Access tokens expire after 60 minutes. When one expires, the adapter refreshes it and saves the new pair back to the same variables. A second Rhino or Excel session picks up the new token without refreshing again.
 
-1. Log in to your Miro account at [miro.com](https://miro.com).
-2. Go to **Profile Settings** and open the **Apps** section, or visit [miro.com/app/settings/user-profile/apps](https://miro.com/app/settings/user-profile/apps) directly.
-3. Create a new app and copy the access token it provides.
-4. Pass this token into the `MiroAdapter` component when setting up your BHoM definition. It is never stored in code.
+See the [user guide](WIKI.md) for the one-time setup and an example Grasshopper definition.
 
-Keep your token private. Do not share it or commit it to version control.
+## Supported operations
 
-## Supported Operations
-
-| Operation | Type to use |
+| Operation | How |
 |---|---|
-| Create a board | Push `MiroBoard` |
-| List boards | Pull `MiroBoard` |
-| Delete a board | Remove `MiroBoard` |
-| Create a sticky note | Push `MiroStickyNote` |
-| Create a shape | Push `MiroShape` |
-| Create a text item | Push `MiroText` |
-| List items on a board | Pull `MiroItem` with `MiroConfig.BoardId` set |
-| Get a specific item | Pull with item ID and `MiroConfig.BoardId` set |
-| Delete an item | Remove with `MiroConfig.BoardId` set |
+| Create a sticky note, shape or text | Push `MiroStickyNote`, `MiroShape` or `MiroText` |
+| Read the connected board | Pull `MiroBoard` |
+| Read items on the board | Pull `MiroItem`, or a specific type such as `MiroStickyNote` |
+| Read or remove specific items | Pull or Remove with a `MiroIdRequest` |
+| Remove every item of a type | Remove with the type, e.g. `MiroShape` |
+
+Push only creates new items: pushing the same object twice gives two items. Each pushed or pulled item carries a `MiroId` fragment with its Miro item id and board id.
 
 ## What is BHoM?
 
