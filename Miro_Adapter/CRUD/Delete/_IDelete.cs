@@ -53,10 +53,17 @@ namespace BH.Adapter.Miro
                 return 0;
             }
 
+            // Removing every frame on a board is too easy to do by accident, so frames are removed by id only.
+            if (ids == null && type == typeof(MiroFrame))
+            {
+                BH.Engine.Base.Compute.RecordError("Frames cannot be removed by type. Use a MiroIdRequest with the ids of the frames to remove.");
+                return 0;
+            }
+
             List<string> itemIds;
             if (ids == null)
             {
-                // Only types modelled in the BHoM are read, so other items on the board (images, frames, ...) are never removed.
+                // Only sticky notes, shapes and text are read, so other items on the board (images, frames, ...) are never removed.
                 itemIds = ReadItems(type, new MiroConfig())
                     .Select(item => BH.Engine.Base.Query.FindFragment<MiroId>(item)?.Id?.ToString())
                     .Where(id => !string.IsNullOrWhiteSpace(id))
