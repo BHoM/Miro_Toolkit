@@ -22,6 +22,7 @@
 
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -43,6 +44,32 @@ namespace BH.Adapter.Miro
 
             ILookup<string, ItemRecord> recordsByFrame = records.ToLookup(r => r.ParentId);
             FillFrames(frames, frames.Select(f => recordsByFrame[ItemId(f)].ToList()).ToList());
+            return frames;
+        }
+
+        /***************************************************/
+
+        // Reads the frames with the given name, with their contents. Only the contents of those frames are read, not the whole board.
+        private List<MiroFrame> ReadFrames(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                BH.Engine.Base.Compute.RecordWarning("The MiroFrameRequest has no frame name, so nothing was pulled. Pull the type MiroFrame to read every frame.");
+                return new List<MiroFrame>();
+            }
+
+            List<MiroFrame> boardFrames = Frames(ReadItemRecords(new Dictionary<string, string> { ["type"] = ItemTypeToString(MiroItemType.Frame) }));
+            List<MiroFrame> frames = boardFrames.Where(f => string.Equals(f.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+            if (frames.Count == 0)
+            {
+                string names = boardFrames.Count == 0 ? "The board has no frames." : $"Frames on the board: {string.Join(", ", boardFrames.Select(f => $"'{f.Name}'"))}.";
+                BH.Engine.Base.Compute.RecordWarning($"No frame named '{name}' was found on the board. {names}");
+            }
+            else if (frames.Count > 1)
+                BH.Engine.Base.Compute.RecordNote($"{frames.Count} frames are named '{name}'. All of them were pulled.");
+
+            FillFrames(frames);
             return frames;
         }
 

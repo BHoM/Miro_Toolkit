@@ -72,15 +72,19 @@ namespace BH.Adapter.Miro
 
         /***************************************************/
 
-        // Pull with a MiroIdRequest arrives here, at the IRequest fallback of the base adapter.
+        // Pull with a MiroIdRequest or a MiroFrameRequest arrives here, at the IRequest fallback of the base adapter.
         protected override IEnumerable<IBHoMObject> Read(IRequest request, ActionConfig actionConfig = null)
         {
             MiroIdRequest idRequest = request as MiroIdRequest;
-            if (idRequest == null)
+            MiroFrameRequest frameRequest = request as MiroFrameRequest;
+            if (idRequest == null && frameRequest == null)
                 return base.Read(request, actionConfig);
 
             if (!CheckConnected())
                 return new List<IBHoMObject>();
+
+            if (frameRequest != null)
+                return ReadFrames(frameRequest.FrameName);
 
             // An empty list must not fall through to "read everything".
             if (idRequest.ItemIds == null || idRequest.ItemIds.Count == 0)
