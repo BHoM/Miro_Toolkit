@@ -60,13 +60,6 @@ namespace BH.Adapter.Miro
         {
             CustomObject style = j.Child("style");
 
-            IEnumerable captionData = j.Value("captions") as IEnumerable;
-            List<CustomObject> captions = captionData == null ? new List<CustomObject>() : captionData.OfType<CustomObject>().ToList();
-            CustomObject caption = captions.FirstOrDefault();
-
-            if (captions.Count > 1)
-                BH.Engine.Base.Compute.RecordWarning($"Miro connector {j.Text("id")} has {captions.Count} captions. Only the first was read.");
-
             MiroConnector connector = new MiroConnector
             {
                 Start = j.Child("startItem").Text("id"),
@@ -77,25 +70,30 @@ namespace BH.Adapter.Miro
                     Colour = style.Text("strokeColor", "#000000"),
                     StartCap = ParseCapStyle(style.Text("startStrokeCap", "none")),
                     EndCap = ParseCapStyle(style.Text("endStrokeCap", "stealth")),
-                    TextAlignVertical = ParseTextAlignVertical(caption.Text("textAlignVertical")),
+                    TextColour = style.Text("color", "#1a1a1a"),
+                    FontSize = (int)Math.Round(ParseNumber(style.Text("fontSize"), 14)),
                     TextOrientation = style.Text("textOrientation") == "horizontal" ? MiroTextOrientation.Horizontal : MiroTextOrientation.Aligned
                 },
-                Content = new MiroText
-                {
-                    Content = HtmlToText(caption.Text("content")),
-                    Style = new MiroTextStyle
-                    {
-                        Colour = style.Text("color", "#1a1a1a"),
-                        FontSize = (int)Math.Round(ParseNumber(style.Text("fontSize"), 14))
-                    }
-                },
-                ContentPosition = ParseNumber(caption.Text("position").TrimEnd('%', ' '), 50) / 100,
+                Captions = ParseCaptions(j.Value("captions") as IEnumerable),
                 DateCreated = j.Date("createdAt"),
                 LastModified = j.Date("modifiedAt")
             };
             connector.SetAdapterId(new MiroId { Id = j.Text("id"), BoardId = boardId });
 
             return connector;
+        }
+
+        private static List<MiroCaption> ParseCaptions(IEnumerable captions)
+        {
+            if (captions == null)
+                return new List<MiroCaption>();
+
+            return captions.OfType<CustomObject>().Select(c => new MiroCaption
+            {
+                Content = HtmlToText(c.Text("content")),
+                Position = ParseNumber(c.Text("position").TrimEnd('%', ' '), 50) / 100,
+                TextAlignVertical = ParseTextAlignVertical(c.Text("textAlignVertical"))
+            }).ToList();
         }
 
         // Miro writes some numbers as text, such as a font size of "15" or a caption position of "50%".
