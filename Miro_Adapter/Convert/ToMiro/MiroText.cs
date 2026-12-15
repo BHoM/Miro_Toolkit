@@ -47,17 +47,9 @@ namespace BH.Adapter.Miro
                     ["fontSize"] = style.FontSize.ToString(),
                     ["textAlign"] = TextAlignToString(style.TextAlign)
                 },
-                ["position"] = new Dictionary<string, object>
-                {
-                    ["x"] = text.Position?.X ?? 0,
-                    ["y"] = text.Position?.Y ?? 0,
-                    ["origin"] = "center"
-                },
-                ["geometry"] = new Dictionary<string, object>
-                {
-                    ["width"] = text.Geometry?.Width ?? 200,
-                    ["rotation"] = text.Geometry?.Rotation ?? 0
-                }
+                ["position"] = text.Position.PositionToMiro(),
+                // Miro sizes text height from its content.
+                ["geometry"] = text.GeometryToMiro(false, true)
             };
 
             // Miro accepts only hex colours here. 'transparent' (the default) means no background, which is Miro's default, so it is left out.

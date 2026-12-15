@@ -46,16 +46,9 @@ namespace BH.Adapter.Miro
                     ["textAlign"] = TextAlignToString(note.Style?.TextAlign ?? MiroTextAlign.Center),
                     ["textAlignVertical"] = TextAlignVerticalToString(note.Style?.TextAlignVertical ?? MiroTextAlignVertical.Top)
                 },
-                ["position"] = new Dictionary<string, object>
-                {
-                    ["x"] = note.Position?.X ?? 0,
-                    ["y"] = note.Position?.Y ?? 0,
-                    ["origin"] = "center"
-                },
-                ["geometry"] = new Dictionary<string, object>
-                {
-                    ["width"] = note.Geometry?.Width ?? 200
-                }
+                ["position"] = note.Position.PositionToMiro(),
+                // Miro sizes sticky notes from their width alone and does not rotate them.
+                ["geometry"] = note.GeometryToMiro(false, false)
             };
 
             if (!string.IsNullOrEmpty(note.ParentId))

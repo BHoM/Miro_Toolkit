@@ -55,18 +55,8 @@ namespace BH.Adapter.Miro
                     ["textAlign"] = TextAlignToString(style.TextAlign),
                     ["textAlignVertical"] = TextAlignVerticalToString(style.TextAlignVertical)
                 },
-                ["position"] = new Dictionary<string, object>
-                {
-                    ["x"] = shape.Position?.X ?? 0,
-                    ["y"] = shape.Position?.Y ?? 0,
-                    ["origin"] = "center"
-                },
-                ["geometry"] = new Dictionary<string, object>
-                {
-                    ["width"] = shape.Geometry?.Width ?? 200,
-                    ["height"] = shape.Geometry?.Height ?? 200,
-                    ["rotation"] = shape.Geometry?.Rotation ?? 0
-                }
+                ["position"] = shape.Position.PositionToMiro(),
+                ["geometry"] = shape.GeometryToMiro(true, true)
             };
 
             if (!string.IsNullOrEmpty(shape.ParentId))
