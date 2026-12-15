@@ -44,7 +44,10 @@ namespace BH.Adapter.Miro
                 Description = j.Text("description"),
                 TeamId = j.Child("team").Text("id"),
                 ProjectId = j.Child("project").Text("id"),
-                ViewLink = j.Text("viewLink")
+                ViewLink = j.Text("viewLink"),
+                DateCreated = j.Date("createdAt"),
+                LastModified = j.Date("modifiedAt"),
+                LastOpened = j.Date("lastOpenedAt")
             };
         }
 
