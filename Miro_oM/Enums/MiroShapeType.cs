@@ -54,6 +54,20 @@ namespace BH.oM.Adapters.Miro
         [Description("Arrow shape.")]
         Arrow,
         [Description("Callout (speech bubble) shape.")]
-        Callout
+        Callout,
+        [Description("Arrow shape pointing to the left.")]
+        LeftArrow,
+        [Description("Double-headed arrow shape pointing to the left and right.")]
+        LeftRightArrow,
+        [Description("Predefined process shape: a rectangle with an additional vertical line inside each side.")]
+        PredefinedProcess,
+        [Description("Cloud shape.")]
+        Cloud,
+        [Description("Can (cylinder) shape, often used to represent a database.")]
+        Can,
+        [Description("Left curly brace shape.")]
+        LeftBrace,
+        [Description("Right curly brace shape.")]
+        RightBrace
     }
 }
