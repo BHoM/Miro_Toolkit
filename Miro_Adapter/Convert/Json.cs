@@ -82,6 +82,22 @@ namespace BH.Adapter.Miro
         }
 
         /***************************************************/
+
+        // Miro documents two formats, "2022-03-30T17:26:50.000Z" and "2022-03-30 17:26:50+00:00". Both are read as UTC.
+        // A missing or unreadable date gives the default DateTime, meaning not set.
+        private static DateTime Date(this CustomObject obj, string key)
+        {
+            object value = obj.Value(key);
+            if (value is DateTime)
+                return ((DateTime)value).ToUniversalTime();
+
+            DateTime date;
+            bool parsed = DateTime.TryParse(value as string, CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out date);
+            return parsed ? date : default(DateTime);
+        }
+
+        /***************************************************/
         /**** Private Methods - Writing JSON            ****/
         /***************************************************/
 
