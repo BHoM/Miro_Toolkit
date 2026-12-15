@@ -23,6 +23,9 @@
 using BH.Adapter;
 using BH.oM.Adapter;
 using BH.oM.Adapters.Miro;
+using BH.oM.Adapters.Miro.Fragments;
+using BH.oM.Adapters.Miro.Requests;
+using BH.oM.Data.Requests;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -36,6 +39,8 @@ namespace BH.Adapter.Miro
         /**** Adapter overload method                   ****/
         /***************************************************/
 
+        // Remove with a FilterRequest reaches here through the base Delete(Type, tag). An empty tag gives null ids,
+        // meaning every item of the type: those items are read from the board first, then deleted by their MiroId.
         protected override int IDelete(Type type, IEnumerable<object> ids, ActionConfig actionConfig = null)
         {
             if (!CheckConnected())
@@ -48,20 +53,47 @@ namespace BH.Adapter.Miro
                 return 0;
             }
 
-            // The base adapter passes null to mean "every object of this type". On a shared board that is too destructive, so it is refused.
+            List<string> itemIds;
             if (ids == null)
             {
-                BH.Engine.Base.Compute.RecordError("Removing every item of a type from a Miro board is not supported. Remove items by their MiroId instead.");
-                return 0;
+                // Only types modelled in the BHoM are read, so other items on the board (images, frames, ...) are never removed.
+                itemIds = ReadItems(type, new MiroConfig())
+                    .Select(item => BH.Engine.Base.Query.FindFragment<MiroId>(item)?.Id?.ToString())
+                    .Where(id => !string.IsNullOrWhiteSpace(id))
+                    .ToList();
             }
+            else
+                itemIds = FlattenIds(ids).ToList();
 
             int deletedCount = 0;
-            foreach (string id in FlattenIds(ids))
+            foreach (string id in itemIds)
             {
                 if (DeleteItem(id))
                     deletedCount++;
             }
+
+            if (ids == null)
+                BH.Engine.Base.Compute.RecordNote($"Removed {deletedCount} of {itemIds.Count} {type.Name} item(s) from the board.");
+
             return deletedCount;
+        }
+
+        /***************************************************/
+
+        // The base Remove dispatches only to the overloads BHoMAdapter declares, so a MiroIdRequest arrives here, at the IRequest fallback.
+        protected override int Delete(IRequest request, ActionConfig actionConfig = null)
+        {
+            MiroIdRequest idRequest = request as MiroIdRequest;
+            if (idRequest == null)
+                return base.Delete(request, actionConfig);
+
+            if (idRequest.ItemIds == null || idRequest.ItemIds.Count == 0)
+            {
+                BH.Engine.Base.Compute.RecordWarning("The MiroIdRequest has no item ids, so nothing was removed.");
+                return 0;
+            }
+
+            return IDelete(typeof(MiroItem), idRequest.ItemIds.Cast<object>(), actionConfig);
         }
 
         /***************************************************/
