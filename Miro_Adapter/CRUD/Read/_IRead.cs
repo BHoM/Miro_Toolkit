@@ -47,20 +47,26 @@ namespace BH.Adapter.Miro
             if (type == typeof(MiroBoard))
                 return ReadBoard();
 
+            List<string> itemIds = ids == null
+                ? new List<string>()
+                : ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
+
+            if (type == typeof(MiroConnector))
+                return itemIds.Count > 0 ? ReadConnectors(itemIds) : ReadConnectors();
+
             if (type != null && typeof(MiroItem).IsAssignableFrom(type))
             {
-                List<string> itemIds = ids == null
-                    ? new List<string>()
-                    : ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
-
                 if (itemIds.Count > 0)
                     return ReadItems(type, itemIds);
+
+                if (type == typeof(MiroFrame))
+                    return ReadFrames();
 
                 return ReadItems(type, actionConfig as MiroConfig ?? new MiroConfig());
             }
 
             BH.Engine.Base.Compute.RecordError($"Pull is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
-                "Supported types are: MiroBoard, MiroItem, MiroStickyNote, MiroShape, MiroText.");
+                "Supported types are: MiroBoard, MiroItem, MiroStickyNote, MiroShape, MiroText, MiroFrame, MiroConnector.");
             return new List<IBHoMObject>();
         }
 
