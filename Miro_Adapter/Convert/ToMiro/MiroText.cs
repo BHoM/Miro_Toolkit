@@ -45,15 +45,13 @@ namespace BH.Adapter.Miro
                 {
                     ["color"] = style.Colour,
                     ["fontSize"] = style.FontSize.ToString(),
-                    ["textAlign"] = TextAlignToString(style.TextAlign),
-                    ["fillColor"] = style.FillColour
+                    ["textAlign"] = TextAlignToString(style.TextAlign)
                 },
                 ["position"] = new Dictionary<string, object>
                 {
                     ["x"] = text.Position?.X ?? 0,
                     ["y"] = text.Position?.Y ?? 0,
-                    ["origin"] = "center",
-                    ["relativeTo"] = "canvas_center"
+                    ["origin"] = "center"
                 },
                 ["geometry"] = new Dictionary<string, object>
                 {
@@ -61,6 +59,11 @@ namespace BH.Adapter.Miro
                     ["rotation"] = text.Geometry?.Rotation ?? 0
                 }
             };
+
+            // Miro accepts only hex colours here. 'transparent' (the default) means no background, which is Miro's default, so it is left out.
+            string fill = style.FillColour?.Trim() ?? "";
+            if (fill.StartsWith("#"))
+                ((Dictionary<string, object>)body["style"])["fillColor"] = fill;
 
             if (!string.IsNullOrEmpty(text.ParentId))
                 body["parent"] = new Dictionary<string, object> { ["id"] = text.ParentId };

@@ -50,8 +50,7 @@ namespace BH.Adapter.Miro
                 {
                     ["x"] = note.Position?.X ?? 0,
                     ["y"] = note.Position?.Y ?? 0,
-                    ["origin"] = "center",
-                    ["relativeTo"] = "canvas_center"
+                    ["origin"] = "center"
                 },
                 ["geometry"] = new Dictionary<string, object>
                 {
