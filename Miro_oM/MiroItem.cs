@@ -21,6 +21,8 @@
  */
 
 using BH.oM.Base;
+using BH.oM.Geometry;
+using BH.oM.Quantities.Attributes;
 using System.ComponentModel;
 
 namespace BH.oM.Adapters.Miro
@@ -33,11 +35,20 @@ namespace BH.oM.Adapters.Miro
         /**** Properties                                ****/
         /***************************************************/
 
-        [Description("Position of the item on the board canvas.")]
-        public virtual MiroPosition Position { get; set; } = new MiroPosition();
+        [Description("Centre of the item on the board, with Z = 0. Follows Rhino's convention: X to the right and Y upwards as seen in the Top view, \n" +
+            "so a board viewed in plan in Rhino matches Miro. The origin is the centre of the board canvas, and 1 Miro board unit is 1 model unit.")]
+        public virtual Point Position { get; set; } = new Point();
 
-        [Description("Geometry (size and rotation) of the item.")]
-        public virtual MiroGeometry Geometry { get; set; } = new MiroGeometry();
+        [Description("Width of the item in Miro board units.")]
+        public virtual double Width { get; set; } = 200.0;
+
+        [Description("Height of the item in Miro board units. 0 lets Miro size the item from its content. \n" +
+            "Sticky notes are sized from their width only, so their height is ignored on Push.")]
+        public virtual double Height { get; set; } = 0.0;
+
+        [Angle]
+        [Description("Rotation of the item about its centre, in radians, anticlockwise positive as seen in Rhino's Top view. Sticky notes are not rotated by Miro.")]
+        public virtual double Rotation { get; set; } = 0.0;
 
         [Description("Identifier of the parent frame if this item is nested inside a Miro frame. \n" +
             "Leave empty to place the item directly on the canvas.")]
