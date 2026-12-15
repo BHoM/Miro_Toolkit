@@ -20,25 +20,23 @@
  * along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
  */
 
+using BH.oM.Base;
 using System.ComponentModel;
 
-namespace BH.oM.Adapters.Miro
+namespace BH.oM.Adapters.Miro.Fragments
 {
-    [Description("Geometry (size and rotation) of an item on a Miro board, expressed in device-independent pixels (dp).")]
-    public class MiroGeometry
+    [Description("Identifies an item on a Miro board. Attached by the MiroAdapter on Push and Pull.")]
+    public class MiroId : IAdapterId
     {
         /***************************************************/
         /**** Properties                                ****/
         /***************************************************/
 
-        [Description("Width of the item in dp.")]
-        public virtual double Width { get; set; } = 200.0;
+        [Description("Miro's identifier for the item, as returned by the API.")]
+        public virtual object Id { get; set; } = "";
 
-        [Description("Height of the item in dp. When set to 0 the height is determined automatically by the item content.")]
-        public virtual double Height { get; set; } = 0.0;
-
-        [Description("Clockwise rotation angle of the item in degrees (0-360).")]
-        public virtual double Rotation { get; set; } = 0.0;
+        [Description("Identifier of the board the item belongs to.")]
+        public virtual string BoardId { get; set; } = "";
 
         /***************************************************/
     }

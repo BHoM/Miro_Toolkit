@@ -20,10 +20,15 @@
  * along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
  */
 
+using BH.Engine.Adapter;
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
+using BH.oM.Adapters.Miro.Fragments;
+using BH.oM.Base;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace BH.Adapter.Miro
 {
@@ -33,46 +38,59 @@ namespace BH.Adapter.Miro
         /**** Public Methods - FromMiro                 ****/
         /***************************************************/
 
-        public static MiroItem ItemFromMiro(this string json)
+        public static MiroItem ItemFromMiro(this string json, string boardId)
         {
-            if (string.IsNullOrWhiteSpace(json))
+            CustomObject j = json.ParseJson();
+            if (j == null)
                 return null;
 
-            JObject j = JObject.Parse(json);
-            return ParseItem(j);
+            MiroItem item = ParseItem(j, boardId);
+            if (item == null)
+                BH.Engine.Base.Compute.RecordNote($"The Miro item is of type '{j.Text("type")}', which is not modelled in the BHoM. Only sticky notes, shapes and text are converted.");
+
+            return item;
         }
 
-        public static List<MiroItem> ItemsFromMiro(this string json)
+        /***************************************************/
+
+        // Converts one page of a GET /items response. The cursor for the next page is empty on the last page.
+        // Items of types not modelled in the BHoM are skipped and their types listed, so the caller can report them once.
+        public static List<MiroItem> ItemsFromMiro(this string json, string boardId, out string cursor, out List<string> skippedTypes)
         {
-            if (string.IsNullOrWhiteSpace(json))
-                return new List<MiroItem>();
+            List<MiroItem> items = new List<MiroItem>();
+            skippedTypes = new List<string>();
 
-            JObject root = JObject.Parse(json);
-            JArray data = root["data"] as JArray;
+            CustomObject root = json.ParseJson();
+            cursor = root.Text("cursor");
 
+            IEnumerable data = root.Value("data") as IEnumerable;
             if (data == null)
-                return new List<MiroItem>();
+                return items;
 
-            return data
-                .OfType<JObject>()
-                .Select(ParseItem)
-                .Where(item => item != null)
-                .ToList();
+            foreach (CustomObject j in data.OfType<CustomObject>())
+            {
+                MiroItem item = ParseItem(j, boardId);
+                if (item != null)
+                    items.Add(item);
+                else
+                    skippedTypes.Add(j.Text("type"));
+            }
+
+            return items;
         }
 
         /***************************************************/
         /**** Private Methods                           ****/
         /***************************************************/
 
-        private static MiroItem ParseItem(JObject j)
+        // Returns null for item types not modelled in the BHoM.
+        private static MiroItem ParseItem(CustomObject j, string boardId)
         {
             if (j == null)
                 return null;
 
-            string type = j["type"]?.ToString() ?? "";
-
             MiroItem item;
-            switch (type)
+            switch (j.Text("type"))
             {
                 case "sticky_note":
                     item = ParseStickyNote(j);
@@ -84,97 +102,89 @@ namespace BH.Adapter.Miro
                     item = ParseText(j);
                     break;
                 default:
-                    BH.Engine.Base.Compute.RecordNote($"Miro item of type '{type}' was returned but is not fully modelled in the BHoM oM. \n" +
-                        "Only sticky_note, shape, and text items are converted to typed objects.");
                     return null;
             }
 
-            if (item != null)
-            {
-                item.MiroItemId = j["id"]?.ToString() ?? "";
-                item.Position = ParsePosition(j["position"] as JObject);
-                item.Geometry = ParseGeometry(j["geometry"] as JObject);
-                item.ParentId = j["parent"]?["id"]?.ToString() ?? "";
-            }
+            CustomObject geometry = j.Child("geometry");
+            item.Position = j.Child("position").PositionFromMiro();
+            item.Width = geometry.Number("width", 0);
+            item.Height = geometry.Number("height", 0);
+            item.Rotation = RotationFromMiro(geometry.Number("rotation", 0));
+            item.ParentId = j.Child("parent").Text("id");
+            item.SetAdapterId(new MiroId { Id = j.Text("id"), BoardId = boardId });
 
             return item;
         }
 
-        private static MiroStickyNote ParseStickyNote(JObject j)
+        private static MiroStickyNote ParseStickyNote(CustomObject j)
         {
-            JObject data = j["data"] as JObject;
-            JObject style = j["style"] as JObject;
+            CustomObject data = j.Child("data");
+            CustomObject style = j.Child("style");
 
             return new MiroStickyNote
             {
-                Content = data?["content"]?.ToString() ?? "",
-                Shape = ParseStickyNoteShape(data?["shape"]?.ToString()),
+                Content = HtmlToText(data.Text("content")),
+                Shape = ParseStickyNoteShape(data.Text("shape")),
                 Style = new MiroStickyNoteStyle
                 {
-                    FillColour = ParseStickyNoteColour(style?["fillColor"]?.ToString()),
-                    TextAlign = ParseTextAlign(style?["textAlign"]?.ToString()),
-                    TextAlignVertical = ParseTextAlignVertical(style?["textAlignVertical"]?.ToString())
+                    FillColour = ParseStickyNoteColour(style.Text("fillColor")),
+                    TextAlign = ParseTextAlign(style.Text("textAlign")),
+                    TextAlignVertical = ParseTextAlignVertical(style.Text("textAlignVertical"))
                 }
             };
         }
 
-        private static MiroShape ParseShape(JObject j)
+        private static MiroShape ParseShape(CustomObject j)
         {
-            JObject data = j["data"] as JObject;
-            JObject style = j["style"] as JObject;
+            CustomObject data = j.Child("data");
+            CustomObject style = j.Child("style");
 
             return new MiroShape
             {
-                ShapeType = ParseShapeType(data?["shape"]?.ToString()),
-                Content = data?["content"]?.ToString() ?? "",
+                ShapeType = ParseShapeType(data.Text("shape")),
+                Content = HtmlToText(data.Text("content")),
                 Style = new MiroShapeStyle
                 {
-                    FillColour = style?["fillColor"]?.ToString() ?? "#ffffff",
-                    BorderColour = style?["borderColor"]?.ToString() ?? "#1a1a1a",
-                    Colour = style?["color"]?.ToString() ?? "#1a1a1a",
-                    TextAlign = ParseTextAlign(style?["textAlign"]?.ToString()),
-                    TextAlignVertical = ParseTextAlignVertical(style?["textAlignVertical"]?.ToString()),
-                    BorderStyle = ParseBorderStyle(style?["borderStyle"]?.ToString())
+                    FillColour = style.Text("fillColor", "#ffffff"),
+                    BorderColour = style.Text("borderColor", "#1a1a1a"),
+                    Colour = style.Text("color", "#1a1a1a"),
+                    TextAlign = ParseTextAlign(style.Text("textAlign")),
+                    TextAlignVertical = ParseTextAlignVertical(style.Text("textAlignVertical")),
+                    BorderStyle = ParseBorderStyle(style.Text("borderStyle"))
                 }
             };
         }
 
-        private static MiroText ParseText(JObject j)
+        private static MiroText ParseText(CustomObject j)
         {
-            JObject data = j["data"] as JObject;
-            JObject style = j["style"] as JObject;
+            CustomObject data = j.Child("data");
+            CustomObject style = j.Child("style");
 
             return new MiroText
             {
-                Content = data?["content"]?.ToString() ?? "",
+                Content = HtmlToText(data.Text("content")),
                 Style = new MiroTextStyle
                 {
-                    Colour = style?["color"]?.ToString() ?? "#1a1a1a",
-                    TextAlign = ParseTextAlign(style?["textAlign"]?.ToString()),
-                    FillColour = style?["fillColor"]?.ToString() ?? "transparent"
+                    Colour = style.Text("color", "#1a1a1a"),
+                    TextAlign = ParseTextAlign(style.Text("textAlign")),
+                    FillColour = style.Text("fillColor", "transparent")
                 }
             };
         }
 
-        private static MiroPosition ParsePosition(JObject j)
+        // Miro stores content as HTML: text typed in the Miro UI comes back as "<p>...</p>".
+        // Paragraphs and line breaks become new lines, other tags are dropped and entities such as &amp; are decoded.
+        private static string HtmlToText(string html)
         {
-            if (j == null) return new MiroPosition();
-            return new MiroPosition
-            {
-                X = j["x"]?.ToObject<double>() ?? 0,
-                Y = j["y"]?.ToObject<double>() ?? 0
-            };
-        }
+            if (string.IsNullOrEmpty(html))
+                return "";
 
-        private static MiroGeometry ParseGeometry(JObject j)
-        {
-            if (j == null) return new MiroGeometry();
-            return new MiroGeometry
-            {
-                Width = j["width"]?.ToObject<double>() ?? 200,
-                Height = j["height"]?.ToObject<double>() ?? 0,
-                Rotation = j["rotation"]?.ToObject<double>() ?? 0
-            };
+            string text = Regex.Replace(html, @"<br\s*/?>", "\n", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"</p\s*>", "\n", RegexOptions.IgnoreCase);
+            text = Regex.Replace(text, @"<[^>]*>", "");
+            text = WebUtility.HtmlDecode(text);
+
+            return text.Trim('\n', '\r');
         }
 
         private static MiroStickyNoteShape ParseStickyNoteShape(string value)

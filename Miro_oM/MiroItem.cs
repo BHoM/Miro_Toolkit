@@ -21,6 +21,8 @@
  */
 
 using BH.oM.Base;
+using BH.oM.Geometry;
+using BH.oM.Quantities.Attributes;
 using System.ComponentModel;
 
 namespace BH.oM.Adapters.Miro
@@ -33,19 +35,20 @@ namespace BH.oM.Adapters.Miro
         /**** Properties                                ****/
         /***************************************************/
 
-        [Description("Unique identifier assigned by Miro when the item is created. \n" +
-            "Required for item deletion. Leave empty when creating a new item.")]
-        public virtual string MiroItemId { get; set; } = "";
+        [Description("Centre of the item on the board, with Z = 0. Follows Rhino's convention: X to the right and Y upwards as seen in the Top view, \n" +
+            "so a board viewed in plan in Rhino matches Miro. The origin is the centre of the board canvas, and 1 Miro board unit is 1 model unit.")]
+        public virtual Point Position { get; set; } = new Point();
 
-        [Description("Identifier of the Miro board on which this item is placed. \n" +
-            "Must be set before pushing the item to the adapter.")]
-        public virtual string BoardId { get; set; } = "";
+        [Description("Width of the item in Miro board units.")]
+        public virtual double Width { get; set; } = 200.0;
 
-        [Description("Position of the item on the board canvas.")]
-        public virtual MiroPosition Position { get; set; } = new MiroPosition();
+        [Description("Height of the item in Miro board units. 0 lets Miro size the item from its content. \n" +
+            "Sticky notes are sized from their width only, so their height is ignored on Push.")]
+        public virtual double Height { get; set; } = 0.0;
 
-        [Description("Geometry (size and rotation) of the item.")]
-        public virtual MiroGeometry Geometry { get; set; } = new MiroGeometry();
+        [Angle]
+        [Description("Rotation of the item about its centre, in radians, anticlockwise positive as seen in Rhino's Top view. Sticky notes are not rotated by Miro.")]
+        public virtual double Rotation { get; set; } = 0.0;
 
         [Description("Identifier of the parent frame if this item is nested inside a Miro frame. \n" +
             "Leave empty to place the item directly on the canvas.")]

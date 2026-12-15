@@ -21,9 +21,13 @@
  */
 
 using BH.Adapter;
+using BH.Engine.Adapter;
 using BH.oM.Adapter;
+using BH.oM.Adapters.Miro;
+using BH.oM.Adapters.Miro.Fragments;
 using BH.oM.Base;
 using System.Collections.Generic;
+using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -35,9 +39,19 @@ namespace BH.Adapter.Miro
 
         protected override bool ICreate<T>(IEnumerable<T> objects, ActionConfig actionConfig = null)
         {
+            if (!CheckConnected())
+                return false;
+
             bool success = true;
             foreach (T obj in objects)
             {
+                if (obj == null)
+                {
+                    BH.Engine.Base.Compute.RecordError("Cannot push a null object to Miro.");
+                    success = false;
+                    continue;
+                }
+
                 success &= Create(obj as dynamic);
             }
             return success;
@@ -48,8 +62,31 @@ namespace BH.Adapter.Miro
         protected bool Create(IBHoMObject obj)
         {
             BH.Engine.Base.Compute.RecordError($"No specific Create method is implemented in the Miro adapter for objects of type '{obj?.GetType().Name}'. \n" +
-                "Supported types are: MiroBoard, MiroStickyNote, MiroShape, MiroText.");
+                "Supported types are: MiroStickyNote, MiroShape, MiroText.");
             return false;
+        }
+
+        /***************************************************/
+        /**** Private Methods                           ****/
+        /***************************************************/
+
+        // Posts an item to the connected board and attaches the MiroId from Miro's response to the pushed object.
+        private bool CreateItem(MiroItem item, string json, string endpoint)
+        {
+            string response = SendRequest(HttpMethod.Post, BoardPath() + "/" + endpoint, json);
+            if (response == null)
+                return false;
+
+            MiroItem created = response.ItemFromMiro(m_BoardId);
+            MiroId id = created == null ? null : BH.Engine.Base.Query.FindFragment<MiroId>(created);
+            if (id == null || string.IsNullOrEmpty(id.Id as string))
+            {
+                BH.Engine.Base.Compute.RecordError($"Miro created the {item.GetType().Name} but its response had no item id, so no MiroId could be attached.");
+                return false;
+            }
+
+            item.SetAdapterId(id);
+            return true;
         }
 
         /***************************************************/

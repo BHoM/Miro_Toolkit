@@ -22,6 +22,8 @@
 
 using BH.oM.Adapters.Miro;
 using BH.oM.Base.Attributes;
+using BH.oM.Geometry;
+using BH.oM.Quantities.Attributes;
 using System.ComponentModel;
 
 namespace BH.Engine.Adapters.Miro
@@ -34,33 +36,32 @@ namespace BH.Engine.Adapters.Miro
 
         [Description("Creates a MiroShape object representing a geometric shape item on a Miro board. \n" +
             "Push this object via the MiroAdapter to add the shape to a board.")]
-        [Input("boardId", "Identifier of the target Miro board. Obtain this from a created or pulled MiroBoard.")]
         [Input("shapeType", "Geometric outline type of the shape.")]
         [Input("content", "Optional text label displayed inside the shape. Supports basic HTML formatting.")]
-        [Input("x", "Horizontal position on the board canvas in dp. Defaults to 0 (canvas centre).")]
-        [Input("y", "Vertical position on the board canvas in dp. Defaults to 0 (canvas centre).")]
-        [Input("width", "Width of the shape in dp.")]
-        [Input("height", "Height of the shape in dp.")]
+        [Input("position", "Centre of the shape on the board, in Rhino's convention (Y upwards in the Top view). Z is ignored. Defaults to the canvas centre when null.")]
+        [Input("width", "Width of the shape in Miro board units.")]
+        [Input("height", "Height of the shape in Miro board units.")]
+        [Input("rotation", "Rotation about the centre in radians, anticlockwise positive as seen in Rhino's Top view.", typeof(Angle))]
         [Input("style", "Optional style controlling fill colour, border, and text appearance. Uses defaults when null.")]
         [Output("shape", "A MiroShape object ready to be pushed via the MiroAdapter.")]
         public static MiroShape MiroShape(
-            string boardId,
             MiroShapeType shapeType = MiroShapeType.Rectangle,
             string content = "",
-            double x = 0,
-            double y = 0,
+            Point position = null,
             double width = 200,
             double height = 200,
+            double rotation = 0,
             MiroShapeStyle style = null)
         {
             return new MiroShape
             {
-                BoardId = boardId,
                 ShapeType = shapeType,
                 Content = content,
                 Style = style ?? new MiroShapeStyle(),
-                Position = new MiroPosition { X = x, Y = y },
-                Geometry = new MiroGeometry { Width = width, Height = height }
+                Position = new Point { X = position?.X ?? 0, Y = position?.Y ?? 0, Z = 0 },
+                Width = width,
+                Height = height,
+                Rotation = rotation
             };
         }
 

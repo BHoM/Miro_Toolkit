@@ -23,7 +23,9 @@
 using BH.Adapter;
 using BH.oM.Adapter;
 using BH.oM.Adapters.Miro;
+using BH.oM.Adapters.Miro.Requests;
 using BH.oM.Base;
+using BH.oM.Data.Requests;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -39,26 +41,22 @@ namespace BH.Adapter.Miro
 
         protected override IEnumerable<IBHoMObject> IRead(Type type, IList ids, ActionConfig actionConfig = null)
         {
-            MiroConfig config = actionConfig as MiroConfig ?? new MiroConfig();
+            if (!CheckConnected())
+                return new List<IBHoMObject>();
 
             if (type == typeof(MiroBoard))
-                return ReadBoards(config);
+                return ReadBoard();
 
-            if (type == typeof(MiroItem)
-                || type == typeof(MiroStickyNote)
-                || type == typeof(MiroShape)
-                || type == typeof(MiroText))
+            if (type != null && typeof(MiroItem).IsAssignableFrom(type))
             {
-                var specificIds = new List<string>();
-                if (!string.IsNullOrWhiteSpace(config.ItemId))
-                    specificIds.Add(config.ItemId);
-                if (ids != null && ids.Count > 0)
-                    specificIds.AddRange(ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)));
+                List<string> itemIds = ids == null
+                    ? new List<string>()
+                    : ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
 
-                if (specificIds.Count > 0)
-                    return ReadSpecificItems(config.BoardId, specificIds);
+                if (itemIds.Count > 0)
+                    return ReadItems(type, itemIds);
 
-                return ReadItems(config);
+                return ReadItems(type, actionConfig as MiroConfig ?? new MiroConfig());
             }
 
             BH.Engine.Base.Compute.RecordError($"Pull is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
@@ -67,25 +65,25 @@ namespace BH.Adapter.Miro
         }
 
         /***************************************************/
-        /**** Private Methods                           ****/
-        /***************************************************/
 
-        private IEnumerable<IBHoMObject> ReadSpecificItems(string boardId, List<string> itemIds)
+        // Pull with a MiroIdRequest arrives here, at the IRequest fallback of the base adapter.
+        protected override IEnumerable<IBHoMObject> Read(IRequest request, ActionConfig actionConfig = null)
         {
-            if (string.IsNullOrWhiteSpace(boardId))
+            MiroIdRequest idRequest = request as MiroIdRequest;
+            if (idRequest == null)
+                return base.Read(request, actionConfig);
+
+            if (!CheckConnected())
+                return new List<IBHoMObject>();
+
+            // An empty list must not fall through to "read everything".
+            if (idRequest.ItemIds == null || idRequest.ItemIds.Count == 0)
             {
-                BH.Engine.Base.Compute.RecordError("A BoardId must be provided in the MiroConfig to pull specific items from a board.");
+                BH.Engine.Base.Compute.RecordWarning("The MiroIdRequest has no item ids, so nothing was pulled.");
                 return new List<IBHoMObject>();
             }
 
-            var results = new List<IBHoMObject>();
-            foreach (string itemId in itemIds)
-            {
-                MiroItem item = ReadItem(boardId, itemId);
-                if (item != null)
-                    results.Add(item);
-            }
-            return results;
+            return ReadItems(typeof(MiroItem), idRequest.ItemIds.Where(id => !string.IsNullOrWhiteSpace(id)).ToList());
         }
 
         /***************************************************/

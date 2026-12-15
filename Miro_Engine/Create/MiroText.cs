@@ -22,6 +22,8 @@
 
 using BH.oM.Adapters.Miro;
 using BH.oM.Base.Attributes;
+using BH.oM.Geometry;
+using BH.oM.Quantities.Attributes;
 using System.ComponentModel;
 
 namespace BH.Engine.Adapters.Miro
@@ -34,28 +36,26 @@ namespace BH.Engine.Adapters.Miro
 
         [Description("Creates a MiroText object representing a free-standing text item on a Miro board. \n" +
             "Push this object via the MiroAdapter to add the text element to a board.")]
-        [Input("boardId", "Identifier of the target Miro board. Obtain this from a created or pulled MiroBoard.")]
         [Input("content", "Text content to display. Miro wraps plain strings in a <p> tag automatically.")]
-        [Input("x", "Horizontal position on the board canvas in dp. Defaults to 0 (canvas centre).")]
-        [Input("y", "Vertical position on the board canvas in dp. Defaults to 0 (canvas centre).")]
-        [Input("width", "Width of the text box in dp.")]
+        [Input("position", "Centre of the text on the board, in Rhino's convention (Y upwards in the Top view). Z is ignored. Defaults to the canvas centre when null.")]
+        [Input("width", "Width of the text box in Miro board units.")]
+        [Input("rotation", "Rotation about the centre in radians, anticlockwise positive as seen in Rhino's Top view.", typeof(Angle))]
         [Input("style", "Optional style controlling text colour, font size, and alignment. Uses defaults when null.")]
         [Output("text", "A MiroText object ready to be pushed via the MiroAdapter.")]
         public static MiroText MiroText(
-            string boardId,
             string content = "",
-            double x = 0,
-            double y = 0,
+            Point position = null,
             double width = 200,
+            double rotation = 0,
             MiroTextStyle style = null)
         {
             return new MiroText
             {
-                BoardId = boardId,
                 Content = content,
                 Style = style ?? new MiroTextStyle(),
-                Position = new MiroPosition { X = x, Y = y },
-                Geometry = new MiroGeometry { Width = width }
+                Position = new Point { X = position?.X ?? 0, Y = position?.Y ?? 0, Z = 0 },
+                Width = width,
+                Rotation = rotation
             };
         }
 

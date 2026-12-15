@@ -39,24 +39,7 @@ namespace BH.Adapter.Miro
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(shape.BoardId))
-            {
-                BH.Engine.Base.Compute.RecordError("MiroShape.BoardId must be set before pushing to the Miro adapter.");
-                return false;
-            }
-
-            string json = shape.ToMiro();
-            string response = BH.Engine.Adapters.Miro.Compute.Post(
-                $"{m_BaseUrl}/boards/{shape.BoardId}/shapes", m_Token, json);
-
-            if (response == null)
-                return false;
-
-            MiroItem created = response.ItemFromMiro();
-            if (created != null)
-                shape.MiroItemId = created.MiroItemId;
-
-            return created != null;
+            return CreateItem(shape, shape.ToMiro(), "shapes");
         }
 
         /***************************************************/

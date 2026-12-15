@@ -23,6 +23,7 @@
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
 using System.Collections.Generic;
+using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -32,24 +33,14 @@ namespace BH.Adapter.Miro
         /**** Private Methods - Read                    ****/
         /***************************************************/
 
-        private List<MiroBoard> ReadBoards(MiroConfig config = null)
+        private List<MiroBoard> ReadBoard()
         {
-            int limit = config?.Limit > 0 ? System.Math.Min(config.Limit, 50) : 50;
-
-            var queryParams = new Dictionary<string, string>
-            {
-                ["limit"] = limit.ToString()
-            };
-
-            if (!string.IsNullOrEmpty(config?.TeamId))
-                queryParams["team_id"] = config.TeamId;
-
-            string response = BH.Engine.Adapters.Miro.Compute.Get($"{m_BaseUrl}/boards", m_Token, queryParams);
-
+            string response = SendRequest(HttpMethod.Get, BoardPath());
             if (response == null)
                 return new List<MiroBoard>();
 
-            return response.BoardsFromMiro();
+            MiroBoard board = response.BoardFromMiro();
+            return board == null ? new List<MiroBoard>() : new List<MiroBoard> { board };
         }
 
         /***************************************************/

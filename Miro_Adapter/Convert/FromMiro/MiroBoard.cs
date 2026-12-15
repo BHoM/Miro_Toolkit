@@ -21,9 +21,7 @@
  */
 
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
-using System.Collections.Generic;
-using System.Linq;
+using BH.oM.Base;
 
 namespace BH.Adapter.Miro
 {
@@ -35,48 +33,18 @@ namespace BH.Adapter.Miro
 
         public static MiroBoard BoardFromMiro(this string json)
         {
-            if (string.IsNullOrWhiteSpace(json))
-                return null;
-
-            JObject j = JObject.Parse(json);
-            return ParseBoard(j);
-        }
-
-        public static List<MiroBoard> BoardsFromMiro(this string json)
-        {
-            if (string.IsNullOrWhiteSpace(json))
-                return new List<MiroBoard>();
-
-            JObject root = JObject.Parse(json);
-            JArray data = root["data"] as JArray;
-
-            if (data == null)
-                return new List<MiroBoard>();
-
-            return data
-                .OfType<JObject>()
-                .Select(ParseBoard)
-                .Where(b => b != null)
-                .ToList();
-        }
-
-        /***************************************************/
-        /**** Private Methods                           ****/
-        /***************************************************/
-
-        private static MiroBoard ParseBoard(JObject j)
-        {
+            CustomObject j = json.ParseJson();
             if (j == null)
                 return null;
 
             return new MiroBoard
             {
-                MiroBoardId = j["id"]?.ToString() ?? "",
-                Name = j["name"]?.ToString() ?? "",
-                Description = j["description"]?.ToString() ?? "",
-                TeamId = j["team"]?["id"]?.ToString() ?? "",
-                ProjectId = j["project"]?["id"]?.ToString() ?? "",
-                ViewLink = j["viewLink"]?.ToString() ?? ""
+                MiroBoardId = j.Text("id"),
+                Name = j.Text("name"),
+                Description = j.Text("description"),
+                TeamId = j.Child("team").Text("id"),
+                ProjectId = j.Child("project").Text("id"),
+                ViewLink = j.Text("viewLink")
             };
         }
 

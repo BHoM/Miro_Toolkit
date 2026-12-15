@@ -21,7 +21,7 @@
  */
 
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
+using System.Collections.Generic;
 
 namespace BH.Adapter.Miro
 {
@@ -33,36 +33,28 @@ namespace BH.Adapter.Miro
 
         public static string ToMiro(this MiroStickyNote note)
         {
-            var body = new JObject
+            Dictionary<string, object> body = new Dictionary<string, object>
             {
-                ["data"] = new JObject
+                ["data"] = new Dictionary<string, object>
                 {
                     ["content"] = note.Content,
                     ["shape"] = StickyNoteShapeToString(note.Shape)
                 },
-                ["style"] = new JObject
+                ["style"] = new Dictionary<string, object>
                 {
                     ["fillColor"] = StickyNoteColourToString(note.Style?.FillColour ?? MiroStickyNoteColour.LightYellow),
                     ["textAlign"] = TextAlignToString(note.Style?.TextAlign ?? MiroTextAlign.Center),
                     ["textAlignVertical"] = TextAlignVerticalToString(note.Style?.TextAlignVertical ?? MiroTextAlignVertical.Top)
                 },
-                ["position"] = new JObject
-                {
-                    ["x"] = note.Position?.X ?? 0,
-                    ["y"] = note.Position?.Y ?? 0,
-                    ["origin"] = "center",
-                    ["relativeTo"] = "canvas_center"
-                },
-                ["geometry"] = new JObject
-                {
-                    ["width"] = note.Geometry?.Width ?? 200
-                }
+                ["position"] = note.Position.PositionToMiro(),
+                // Miro sizes sticky notes from their width alone and does not rotate them.
+                ["geometry"] = note.GeometryToMiro(false, false)
             };
 
             if (!string.IsNullOrEmpty(note.ParentId))
-                body["parent"] = new JObject { ["id"] = note.ParentId };
+                body["parent"] = new Dictionary<string, object> { ["id"] = note.ParentId };
 
-            return body.ToString(Newtonsoft.Json.Formatting.None);
+            return body.ToJsonText();
         }
 
         /***************************************************/

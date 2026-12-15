@@ -39,24 +39,7 @@ namespace BH.Adapter.Miro
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(text.BoardId))
-            {
-                BH.Engine.Base.Compute.RecordError("MiroText.BoardId must be set before pushing to the Miro adapter.");
-                return false;
-            }
-
-            string json = text.ToMiro();
-            string response = BH.Engine.Adapters.Miro.Compute.Post(
-                $"{m_BaseUrl}/boards/{text.BoardId}/texts", m_Token, json);
-
-            if (response == null)
-                return false;
-
-            MiroItem created = response.ItemFromMiro();
-            if (created != null)
-                text.MiroItemId = created.MiroItemId;
-
-            return created != null;
+            return CreateItem(text, text.ToMiro(), "texts");
         }
 
         /***************************************************/

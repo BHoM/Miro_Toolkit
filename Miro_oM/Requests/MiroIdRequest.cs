@@ -20,27 +20,22 @@
  * along with this code. If not, see <https://www.gnu.org/licenses/lgpl-3.0.html>.
  */
 
-using BH.Adapter;
-using BH.oM.Adapters.Miro;
+using BH.oM.Data.Requests;
+using System.Collections.Generic;
+using System.ComponentModel;
 
-namespace BH.Adapter.Miro
+namespace BH.oM.Adapters.Miro.Requests
 {
-    public partial class MiroAdapter : BHoMAdapter
+    [Description("Selects items on the MiroAdapter's board by their Miro ids. \n" +
+        "Use it with Remove to delete those items, or with Pull to read them.")]
+    public class MiroIdRequest : IRequest
     {
         /***************************************************/
-        /**** Private Methods - Delete                  ****/
+        /**** Properties                                ****/
         /***************************************************/
 
-        private bool DeleteBoard(string boardId)
-        {
-            if (string.IsNullOrWhiteSpace(boardId))
-            {
-                BH.Engine.Base.Compute.RecordError("A board identifier is required to delete a Miro board.");
-                return false;
-            }
-
-            return BH.Engine.Adapters.Miro.Compute.Delete($"{m_BaseUrl}/boards/{boardId}", m_Token);
-        }
+        [Description("Miro ids of the items, as held in the MiroId fragment of each pushed or pulled item.")]
+        public virtual List<string> ItemIds { get; set; } = new List<string>();
 
         /***************************************************/
     }

@@ -21,7 +21,7 @@
  */
 
 using BH.oM.Adapters.Miro;
-using Newtonsoft.Json.Linq;
+using System.Collections.Generic;
 
 namespace BH.Adapter.Miro
 {
@@ -35,37 +35,32 @@ namespace BH.Adapter.Miro
         {
             MiroTextStyle style = text.Style ?? new MiroTextStyle();
 
-            var body = new JObject
+            Dictionary<string, object> body = new Dictionary<string, object>
             {
-                ["data"] = new JObject
+                ["data"] = new Dictionary<string, object>
                 {
                     ["content"] = text.Content ?? ""
                 },
-                ["style"] = new JObject
+                ["style"] = new Dictionary<string, object>
                 {
                     ["color"] = style.Colour,
                     ["fontSize"] = style.FontSize.ToString(),
-                    ["textAlign"] = TextAlignToString(style.TextAlign),
-                    ["fillColor"] = style.FillColour
+                    ["textAlign"] = TextAlignToString(style.TextAlign)
                 },
-                ["position"] = new JObject
-                {
-                    ["x"] = text.Position?.X ?? 0,
-                    ["y"] = text.Position?.Y ?? 0,
-                    ["origin"] = "center",
-                    ["relativeTo"] = "canvas_center"
-                },
-                ["geometry"] = new JObject
-                {
-                    ["width"] = text.Geometry?.Width ?? 200,
-                    ["rotation"] = text.Geometry?.Rotation ?? 0
-                }
+                ["position"] = text.Position.PositionToMiro(),
+                // Miro sizes text height from its content.
+                ["geometry"] = text.GeometryToMiro(false, true)
             };
 
-            if (!string.IsNullOrEmpty(text.ParentId))
-                body["parent"] = new JObject { ["id"] = text.ParentId };
+            // Miro accepts only hex colours here. 'transparent' (the default) means no background, which is Miro's default, so it is left out.
+            string fill = style.FillColour?.Trim() ?? "";
+            if (fill.StartsWith("#"))
+                ((Dictionary<string, object>)body["style"])["fillColor"] = fill;
 
-            return body.ToString(Newtonsoft.Json.Formatting.None);
+            if (!string.IsNullOrEmpty(text.ParentId))
+                body["parent"] = new Dictionary<string, object> { ["id"] = text.ParentId };
+
+            return body.ToJsonText();
         }
 
         /***************************************************/
