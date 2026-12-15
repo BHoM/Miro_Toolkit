@@ -34,6 +34,22 @@ namespace BH.Adapter.Miro
     public static partial class Convert
     {
         /***************************************************/
+        /**** Public Methods - FromMiro                 ****/
+        /***************************************************/
+
+        // Miro measures an item inside a frame from the frame's top-left corner. Moves such an item to its position on the board.
+        // y is already flipped, so it is 0 at the top edge of the frame and negative below it. Miro frames are never rotated.
+        public static void MoveFromFrameToBoard(this MiroItem item, MiroFrame frame)
+        {
+            item.Position = new Point
+            {
+                X = frame.Position.X - frame.Width / 2 + item.Position.X,
+                Y = frame.Position.Y + frame.Height / 2 + item.Position.Y,
+                Z = 0
+            };
+        }
+
+        /***************************************************/
         /**** Private Methods - ToMiro                  ****/
         /***************************************************/
 
