@@ -22,7 +22,6 @@
 
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
-using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -39,14 +38,8 @@ namespace BH.Adapter.Miro
                 BH.Engine.Base.Compute.RecordError("Cannot create a null MiroStickyNote.");
                 return false;
             }
-            string json = note.ToMiro();
-            string response = SendRequest(HttpMethod.Post, BoardPath() + "/sticky_notes", json);
 
-            if (response == null)
-                return false;
-
-            MiroItem created = response.ItemFromMiro();
-            return created != null;
+            return CreateItem(note, note.ToMiro(), "sticky_notes");
         }
 
         /***************************************************/

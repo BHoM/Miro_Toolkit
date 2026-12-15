@@ -42,51 +42,24 @@ namespace BH.Adapter.Miro
             if (!CheckConnected())
                 return new List<IBHoMObject>();
 
-            MiroConfig config = actionConfig as MiroConfig ?? new MiroConfig();
-
             if (type == typeof(MiroBoard))
                 return ReadBoard();
 
-            if (type == typeof(MiroItem)
-                || type == typeof(MiroStickyNote)
-                || type == typeof(MiroShape)
-                || type == typeof(MiroText))
+            if (type != null && typeof(MiroItem).IsAssignableFrom(type))
             {
-                var specificIds = new List<string>();
-                if (ids != null && ids.Count > 0)
-                    specificIds.AddRange(ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)));
+                List<string> itemIds = ids == null
+                    ? new List<string>()
+                    : ids.Cast<object>().Select(id => id?.ToString()).Where(id => !string.IsNullOrWhiteSpace(id)).ToList();
 
-                if (specificIds.Count > 0)
-                    return ReadSpecificItems(m_BoardId, specificIds);
+                if (itemIds.Count > 0)
+                    return ReadItems(type, itemIds);
 
-                return ReadItems(config);
+                return ReadItems(type, actionConfig as MiroConfig ?? new MiroConfig());
             }
 
             BH.Engine.Base.Compute.RecordError($"Pull is not implemented in the Miro adapter for type '{type?.Name}'. \n" +
                 "Supported types are: MiroBoard, MiroItem, MiroStickyNote, MiroShape, MiroText.");
             return new List<IBHoMObject>();
-        }
-
-        /***************************************************/
-        /**** Private Methods                           ****/
-        /***************************************************/
-
-        private IEnumerable<IBHoMObject> ReadSpecificItems(string boardId, List<string> itemIds)
-        {
-            if (string.IsNullOrWhiteSpace(boardId))
-            {
-                BH.Engine.Base.Compute.RecordError("The adapter has no board to pull items from.");
-                return new List<IBHoMObject>();
-            }
-
-            var results = new List<IBHoMObject>();
-            foreach (string itemId in itemIds)
-            {
-                MiroItem item = ReadItem(boardId, itemId);
-                if (item != null)
-                    results.Add(item);
-            }
-            return results;
         }
 
         /***************************************************/

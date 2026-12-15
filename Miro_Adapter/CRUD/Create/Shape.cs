@@ -22,7 +22,6 @@
 
 using BH.Adapter;
 using BH.oM.Adapters.Miro;
-using System.Net.Http;
 
 namespace BH.Adapter.Miro
 {
@@ -39,14 +38,8 @@ namespace BH.Adapter.Miro
                 BH.Engine.Base.Compute.RecordError("Cannot create a null MiroShape.");
                 return false;
             }
-            string json = shape.ToMiro();
-            string response = SendRequest(HttpMethod.Post, BoardPath() + "/shapes", json);
 
-            if (response == null)
-                return false;
-
-            MiroItem created = response.ItemFromMiro();
-            return created != null;
+            return CreateItem(shape, shape.ToMiro(), "shapes");
         }
 
         /***************************************************/

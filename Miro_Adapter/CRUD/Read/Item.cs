@@ -35,42 +35,86 @@ namespace BH.Adapter.Miro
         /**** Private Methods - Read                    ****/
         /***************************************************/
 
-        private List<MiroItem> ReadItems(MiroConfig config = null)
+        // Reads every item of the requested type on the board, following Miro's cursor paging.
+        private List<MiroItem> ReadItems(Type type, MiroConfig config)
         {
-            var queryParams = new Dictionary<string, string>
+            Dictionary<string, string> query = new Dictionary<string, string> { ["limit"] = m_PageSize.ToString() };
+
+            MiroItemType itemType = config.ItemType != MiroItemType.All ? config.ItemType : ItemType(type);
+            if (itemType != MiroItemType.All)
+                query["type"] = ItemTypeToString(itemType);
+
+            List<MiroItem> items = new List<MiroItem>();
+            List<string> skippedTypes = new List<string>();
+
+            // A bounded loop: a board with more than m_MaxPages pages is reported rather than read without limit.
+            for (int page = 0; page < m_MaxPages; page++)
             {
-                ["limit"] = "50"
-            };
+                string response = SendRequest(HttpMethod.Get, BoardPath() + "/items", null, query);
+                if (response == null)
+                    return items;
 
-            if (config != null && config.ItemType != MiroItemType.All)
-                queryParams["type"] = ItemTypeToString(config.ItemType);
+                string cursor;
+                List<string> skipped;
+                items.AddRange(response.ItemsFromMiro(m_BoardId, out cursor, out skipped).Where(item => type.IsInstanceOfType(item)));
+                skippedTypes.AddRange(skipped);
 
-            string response = SendRequest(HttpMethod.Get, BoardPath() + "/items", null, queryParams);
+                if (string.IsNullOrEmpty(cursor))
+                {
+                    ReportSkippedTypes(skippedTypes);
+                    return items;
+                }
 
-            if (response == null)
-                return new List<MiroItem>();
-
-            return response.ItemsFromMiro();
-        }
-
-        private MiroItem ReadItem(string boardId, string itemId)
-        {
-            if (string.IsNullOrWhiteSpace(boardId) || string.IsNullOrWhiteSpace(itemId))
-            {
-                BH.Engine.Base.Compute.RecordError("Both boardId and itemId are required to retrieve a specific Miro item.");
-                return null;
+                query["cursor"] = cursor;
             }
 
-            string response = SendRequest(HttpMethod.Get, "/boards/" + Uri.EscapeDataString(boardId) + "/items/" + Uri.EscapeDataString(itemId));
+            ReportSkippedTypes(skippedTypes);
+            BH.Engine.Base.Compute.RecordWarning($"Pull stopped after {m_MaxPages} pages ({m_MaxPages * m_PageSize} items). The board has more items, which were not read.");
+            return items;
+        }
 
-            if (response == null)
-                return null;
+        /***************************************************/
 
-            return response.ItemFromMiro();
+        // Reads the items with the given Miro ids, keeping those of the requested type.
+        private List<MiroItem> ReadItems(Type type, List<string> itemIds)
+        {
+            List<MiroItem> items = new List<MiroItem>();
+            foreach (string itemId in itemIds)
+            {
+                string response = SendRequest(HttpMethod.Get, BoardPath() + "/items/" + Uri.EscapeDataString(itemId));
+                MiroItem item = response?.ItemFromMiro(m_BoardId);
+                if (item != null && type.IsInstanceOfType(item))
+                    items.Add(item);
+            }
+            return items;
         }
 
         /***************************************************/
         /**** Private Methods                           ****/
+        /***************************************************/
+
+        private static void ReportSkippedTypes(List<string> skippedTypes)
+        {
+            if (skippedTypes.Count == 0)
+                return;
+
+            string summary = string.Join(", ", skippedTypes.GroupBy(t => t).Select(g => $"{g.Key} ({g.Count()})"));
+            BH.Engine.Base.Compute.RecordNote($"{skippedTypes.Count} item(s) were skipped because their types are not modelled in the BHoM: {summary}. Only sticky notes, shapes and text are converted.");
+        }
+
+        /***************************************************/
+
+        private static MiroItemType ItemType(Type type)
+        {
+            if (type == typeof(MiroStickyNote))
+                return MiroItemType.StickyNote;
+            if (type == typeof(MiroShape))
+                return MiroItemType.Shape;
+            if (type == typeof(MiroText))
+                return MiroItemType.Text;
+            return MiroItemType.All;
+        }
+
         /***************************************************/
 
         private static string ItemTypeToString(MiroItemType type)
@@ -90,6 +134,13 @@ namespace BH.Adapter.Miro
                 default:                      return "";
             }
         }
+
+        /***************************************************/
+        /**** Private Fields                            ****/
+        /***************************************************/
+
+        private const int m_PageSize = 50;
+        private const int m_MaxPages = 200;
 
         /***************************************************/
     }
