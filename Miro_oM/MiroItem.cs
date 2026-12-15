@@ -23,6 +23,7 @@
 using BH.oM.Base;
 using BH.oM.Geometry;
 using BH.oM.Quantities.Attributes;
+using System;
 using System.ComponentModel;
 
 namespace BH.oM.Adapters.Miro
@@ -53,6 +54,12 @@ namespace BH.oM.Adapters.Miro
         [Description("Identifier of the parent frame if this item is nested inside a Miro frame. \n" +
             "Leave empty to place the item directly on the canvas.")]
         public virtual string ParentId { get; set; } = "";
+
+        [Description("Date and time the item was created, in UTC. Populated on Pull; ignored on Push. The default value means not set.")]
+        public virtual DateTime DateCreated { get; set; } = default(DateTime);
+
+        [Description("Date and time the item was last modified, in UTC. Populated on Pull; ignored on Push. The default value means not set.")]
+        public virtual DateTime LastModified { get; set; } = default(DateTime);
 
         /***************************************************/
     }

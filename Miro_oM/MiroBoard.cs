@@ -22,6 +22,7 @@
 
 using BH.oM.Base;
 using BH.oM.Base.Attributes;
+using System;
 using System.ComponentModel;
 
 namespace BH.oM.Adapters.Miro
@@ -50,6 +51,15 @@ namespace BH.oM.Adapters.Miro
 
         [Description("URL link to open the board directly in the Miro web application. Populated on read; ignored on create.")]
         public virtual string ViewLink { get; set; } = "";
+
+        [Description("Date and time the board was created, in UTC. Populated on Pull; ignored on Push. The default value means not set.")]
+        public virtual DateTime DateCreated { get; set; } = default(DateTime);
+
+        [Description("Date and time the board was last modified, in UTC. Populated on Pull; ignored on Push. The default value means not set.")]
+        public virtual DateTime LastModified { get; set; } = default(DateTime);
+
+        [Description("Date and time the board was last opened by any user, in UTC. Populated on Pull; ignored on Push. The default value means not set.")]
+        public virtual DateTime LastOpened { get; set; } = default(DateTime);
 
         /***************************************************/
     }
